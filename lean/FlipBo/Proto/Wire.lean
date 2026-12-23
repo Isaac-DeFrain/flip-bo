@@ -41,15 +41,21 @@ def encodeSubmessage (fieldNumber : UInt64) (body : ByteArray) : ByteArray :=
 
 inductive Request where
   | ping
-  | gameLimits
+  | gameRules
   | unknown
   deriving Repr
 
 inductive Response where
   | ping (message : String)
-  | gameLimits (maxCardNumber maxPiles maxHandSize : UInt32)
+  | gameRules (rules : UInt32 × UInt32 × UInt32 × UInt32)
   | error (code message : String)
   deriving Repr
+
+def encodeRules (maxCardNumber maxPiles maxHandSize numPlayers : UInt32) : ByteArray :=
+  encodeUInt32Field 1 maxCardNumber ++
+    encodeUInt32Field 2 maxPiles ++
+    encodeUInt32Field 3 maxHandSize ++
+    encodeUInt32Field 4 numPlayers
 
 partial def decodeRequest (bs : ByteArray) : Request :=
   let rec loop (i : Nat) (found : Request) : Request :=
@@ -68,7 +74,7 @@ partial def decodeRequest (bs : ByteArray) : Request :=
             let endIdx := k + len.toNat
             let next :=
               if fieldNum == 1 then Request.ping
-              else if fieldNum == 2 then Request.gameLimits
+              else if fieldNum == 2 then Request.gameRules
               else found
             loop endIdx next
         else
@@ -80,11 +86,9 @@ def encodeResponse (resp : Response) : ByteArray :=
   | .ping msg =>
     let body := encodeStringField 1 msg
     encodeSubmessage 1 body
-  | .gameLimits maxCardNumber maxPiles maxHandSize =>
-    let body :=
-      encodeUInt32Field 1 maxCardNumber ++
-        encodeUInt32Field 2 maxPiles ++
-        encodeUInt32Field 3 maxHandSize
+  | .gameRules (maxCardNumber, maxPiles, maxHandSize, numPlayers) =>
+    let rulesBody := encodeRules maxCardNumber maxPiles maxHandSize numPlayers
+    let body := encodeSubmessage 1 rulesBody
     encodeSubmessage 2 body
   | .error code msg =>
     let body := encodeStringField 1 code ++ encodeStringField 2 msg
@@ -93,11 +97,12 @@ def encodeResponse (resp : Response) : ByteArray :=
 def handleRequest (req : Request) : Response :=
   match req with
   | .ping => .ping "pong"
-  | .gameLimits =>
-    .gameLimits
-      (UInt32.ofNat maxCardNumber)
-      (UInt32.ofNat maxPiles)
-      (UInt32.ofNat maxHandSize)
+  | .gameRules =>
+    .gameRules
+      (UInt32.ofNat maxCardNumber,
+        UInt32.ofNat maxPiles,
+        UInt32.ofNat maxHandSize,
+        UInt32.ofNat stdRules.numPlayers)
   | .unknown => .error "bad_request" "unrecognized or empty request"
 
 end FlipBo.Proto

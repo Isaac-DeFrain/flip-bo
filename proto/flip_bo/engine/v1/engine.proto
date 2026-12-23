@@ -2,14 +2,16 @@ syntax = "proto3";
 
 package flip_bo.engine.v1;
 
+import "flip_bo/rules/v1/rules.proto";
+
 message Ping {}
 
-message DeckSizeRequest {}
+message GameRulesRequest {}
 
 message Request {
   oneof payload {
     Ping ping = 1;
-    DeckSizeRequest deck_size = 2;
+    GameRulesRequest game_rules = 2;
   }
 }
 
@@ -17,8 +19,8 @@ message PingReply {
   string message = 1;
 }
 
-message DeckSizeReply {
-  uint32 size = 1;
+message GameRulesReply {
+  flip_bo.rules.v1.Rules rules = 1;
 }
 
 message Error {
@@ -29,7 +31,7 @@ message Error {
 message Response {
   oneof payload {
     PingReply ping = 1;
-    DeckSizeReply deck_size = 2;
+    GameRulesReply game_rules = 2;
     Error error = 3;
   }
 }

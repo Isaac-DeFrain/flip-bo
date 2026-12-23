@@ -18,14 +18,14 @@ const engineBin =
 // Encoded flip_bo.engine.v1.Request / Response payloads.
 const cases = [
   {
-    name: 'Ping',
+    name: 'ping',
     request: [0x0a, 0x00],
     response: Buffer.concat([Buffer.from([0x0a, 0x06, 0x0a, 0x04]), Buffer.from('pong')]),
   },
   {
-    name: 'DeckSize',
+    name: 'game rules',
     request: [0x12, 0x00],
-    response: Buffer.from([0x12, 0x02, 0x08, 52]),
+    response: Buffer.from([0x12, 0x0a, 0x0a, 0x08, 0x08, 0x0c, 0x10, 0x04, 0x18, 0x05, 0x20, 0x02]),
   },
   {
     name: 'unknown field -> bad_request',

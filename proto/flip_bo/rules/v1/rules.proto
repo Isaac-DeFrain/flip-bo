@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package flip_bo.rules.v1;
+
+message Rules {
+  uint32 max_card_number = 1;
+  uint32 max_piles = 2;
+  uint32 max_hand_size = 3;
+  uint32 num_players = 4;
+}
+
+enum CardSign {
+  CARD_SIGN_UNSPECIFIED = 0;
+  CARD_SIGN_POS = 1;
+  CARD_SIGN_NEG = 2;
+}
+
+message Card {
+  CardSign sign = 1;
+  uint32 number = 2;
+}
+
+message Discard {
+  Card card = 1;
+}
+
+message PlayCard {
+  uint32 pile = 1;
+  Card card = 2;
+}
+
+message Play {
+  oneof kind {
+    Discard discard = 1;
+    PlayCard play_card = 2;
+  }
+}

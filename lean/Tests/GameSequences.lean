@@ -93,11 +93,9 @@ def runIO : IO Unit := do
   IO.println s!"--- Game sequence tests ---"
   successes.forM fun (name, _) => IO.println s!"PASS: {name}"
   failures.forM fun (name, _) => IO.eprintln s!"FAIL: {name}"
-  IO.println s!"----------------------------"
 
   unless failures.isEmpty do
     throw (IO.userError s!"{failures.length} game sequence test(s) failed")
-  IO.println s!"ok - {tests.length} game sequence tests passed"
-
+  IO.println s!"ok - game sequence tests passed"
 
 end GameSequenceTests
