@@ -138,7 +138,7 @@ Handlers stay thin wrappers over pure `GameLogic` functions.
 
 - **README.md** — env vars (`FLIP_BO_ENGINE`, `FLIP_BO_ENGINE_ADDR`), daemon model, `pnpm test`, `pnpm dev:all`, server-only engine, future player WebSockets.
 - **`.gitignore`** — `node_modules`, `.next`, `lean/.lake`, Vitest cache.
-- **Git hooks** — `pnpm install:pre-commit` copies `scripts/pre-commit` into gitignored `.githooks/` and sets `core.hooksPath`; hook runs `fmt`, `lint`, `test`.
+- **Git hooks** — `pnpm install:pre-commit` sets `core.hooksPath` to `scripts/` so Git runs `scripts/pre-commit` directly.
 
 ---
 

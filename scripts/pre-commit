@@ -24,5 +24,8 @@ fi
 echo "=== lint ==="
 run bash scripts/lint.sh
 
+echo "=== check ==="
+run pnpm check
+
 echo "=== test ==="
 run pnpm test

@@ -8,6 +8,7 @@
     "fmt": "bash scripts/fmt.sh",
     "lint": "bash scripts/lint.sh",
     "install:pre-commit": "bash scripts/install-pre-commit.sh",
+    "check": "nix flake check --all-systems",
     "dev": "pnpm --filter web dev",
     "dev:all": "concurrently -k \"pnpm engine\" \"pnpm dev\""
   },
