@@ -3,7 +3,10 @@ import FlipBo.Server
 namespace FlipBo
 
 def usage : String :=
-  "usage: flip-bo-engine serve [--port PORT]\n  default: 127.0.0.1:0 (ephemeral port, prints ENGINE_PORT on stderr)\n"
+  "\n".intercalate [
+    "usage: flip-bo-engine serve [--port PORT]",
+    "default: 127.0.0.1:0 (ephemeral port, prints ENGINE_PORT on stderr)",
+  ]
 
 inductive ParseError where
   | missingPortValue

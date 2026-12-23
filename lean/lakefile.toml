@@ -5,6 +5,16 @@ defaultTargets = ["flip-bo-engine"]
 [[lean_lib]]
 name = "FlipBo"
 
+[[lean_lib]]
+name = "Tests"
+roots = ["Tests.GameSequences"]
+
 [[lean_exe]]
 name = "flip-bo-engine"
 root = "FlipBo.Main"
+
+[[lean_exe]]
+name = "flip-bo-tests"
+root = "Tests.Main"
+supportInterpreter = true
+libs = ["Tests", "FlipBo"]

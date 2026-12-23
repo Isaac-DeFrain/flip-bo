@@ -1,4 +1,4 @@
-import FlipBo.GameLogic
+import FlipBo.Logic
 
 namespace FlipBo.Proto
 
@@ -41,13 +41,13 @@ def encodeSubmessage (fieldNumber : UInt64) (body : ByteArray) : ByteArray :=
 
 inductive Request where
   | ping
-  | deckSize
+  | gameLimits
   | unknown
   deriving Repr
 
 inductive Response where
   | ping (message : String)
-  | deckSize (size : UInt32)
+  | gameLimits (maxCardNumber maxPiles maxHandSize : UInt32)
   | error (code message : String)
   deriving Repr
 
@@ -68,7 +68,7 @@ partial def decodeRequest (bs : ByteArray) : Request :=
             let endIdx := k + len.toNat
             let next :=
               if fieldNum == 1 then Request.ping
-              else if fieldNum == 2 then Request.deckSize
+              else if fieldNum == 2 then Request.gameLimits
               else found
             loop endIdx next
         else
@@ -80,8 +80,11 @@ def encodeResponse (resp : Response) : ByteArray :=
   | .ping msg =>
     let body := encodeStringField 1 msg
     encodeSubmessage 1 body
-  | .deckSize size =>
-    let body := encodeUInt32Field 1 size
+  | .gameLimits maxCardNumber maxPiles maxHandSize =>
+    let body :=
+      encodeUInt32Field 1 maxCardNumber ++
+        encodeUInt32Field 2 maxPiles ++
+        encodeUInt32Field 3 maxHandSize
     encodeSubmessage 2 body
   | .error code msg =>
     let body := encodeStringField 1 code ++ encodeStringField 2 msg
@@ -90,7 +93,11 @@ def encodeResponse (resp : Response) : ByteArray :=
 def handleRequest (req : Request) : Response :=
   match req with
   | .ping => .ping "pong"
-  | .deckSize => .deckSize (UInt32.ofNat deckSize)
+  | .gameLimits =>
+    .gameLimits
+      (UInt32.ofNat maxCardNumber)
+      (UInt32.ofNat maxPiles)
+      (UInt32.ofNat maxHandSize)
   | .unknown => .error "bad_request" "unrecognized or empty request"
 
 end FlipBo.Proto
