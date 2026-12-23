@@ -1,0 +1,10 @@
+name = "FlipBo"
+version = "0.1.0"
+defaultTargets = ["flip-bo-engine"]
+
+[[lean_lib]]
+name = "FlipBo"
+
+[[lean_exe]]
+name = "flip-bo-engine"
+root = "FlipBo.Main"

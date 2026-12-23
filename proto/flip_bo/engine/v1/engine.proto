@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package flip_bo.engine.v1;
+
+message Ping {}
+
+message DeckSizeRequest {}
+
+message Request {
+  oneof payload {
+    Ping ping = 1;
+    DeckSizeRequest deck_size = 2;
+  }
+}
+
+message PingReply {
+  string message = 1;
+}
+
+message DeckSizeReply {
+  uint32 size = 1;
+}
+
+message Error {
+  string code = 1;
+  string message = 2;
+}
+
+message Response {
+  oneof payload {
+    PingReply ping = 1;
+    DeckSizeReply deck_size = 2;
+    Error error = 3;
+  }
+}
