@@ -36,37 +36,37 @@ partial def readUntil (client : TCP.Socket.Client) (want : Nat) (acc : ByteArray
       return none
     readUntil client want (acc ++ bytes)
 
-def readFrame (client : TCP.Socket.Client) : Async (Option ByteArray) := do
-  match (← readUntil client 4 ByteArray.empty) with
+/-- Read one frame starting from already-buffered bytes `buf`.
+Returns the payload and any bytes received past the end of the frame. -/
+def readFrame (client : TCP.Socket.Client) (buf : ByteArray) : Async (Option (ByteArray × ByteArray)) := do
+  match (← readUntil client 4 buf) with
   | none => return none
   | some hdr =>
-    if hdr.size < 4 then
-      return none
     let len := (uint32BE hdr 0).toNat
     if len == 0 || len > maxFrameSize then
       return none
     let total := 4 + len
     match (← readUntil client total hdr) with
     | none => return none
-    | some full =>
-      if full.size < total then
-        return none
-      else
-        return some (full.extract 4 total)
+    | some full => return some (full.extract 4 total, full.extract total full.size)
 
 def writeFrame (client : TCP.Socket.Client) (payload : ByteArray) : Async Unit := do
   let hdr := bytesBE (UInt32.ofNat payload.size)
   client.send (hdr ++ payload)
 
+partial def serveFrames (client : TCP.Socket.Client) (buf : ByteArray) : Async Unit := do
+  match (← readFrame client buf) with
+  | none => pure ()
+  | some (payload, rest) =>
+    let req := decodeRequest payload
+    let resp := handleRequest req
+    writeFrame client (encodeResponse resp)
+    serveFrames client rest
+
+/-- Handle framed requests until the client disconnects or sends a malformed frame. -/
 def serveClient (client : TCP.Socket.Client) : Async Unit := do
   try
-    match (← readFrame client) with
-    | none => pure ()
-    | some payload =>
-      let req := decodeRequest payload
-      let resp := handleRequest req
-      let out := encodeResponse resp
-      writeFrame client out
+    serveFrames client ByteArray.empty
   catch _ =>
     pure ()
   TCP.Socket.Client.shutdown client
