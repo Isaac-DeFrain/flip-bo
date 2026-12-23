@@ -1,0 +1,9 @@
+node_modules/
+.pnpm-store/
+.next/
+out/
+dist/
+coverage/
+lean/.lake/
+lean/build/
+pnpm-lock.yaml

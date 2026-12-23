@@ -30,6 +30,8 @@
             nodejs
             pnpm
             buf
+            shellcheck
+            shfmt
           ];
         };
 

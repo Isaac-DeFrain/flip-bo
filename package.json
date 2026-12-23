@@ -1,0 +1,17 @@
+{
+  "name": "flip-bo",
+  "private": true,
+  "scripts": {
+    "build:lean": "lake -d lean build",
+    "engine": "lake -d lean exe flip-bo-engine -- serve",
+    "test": "pnpm build:lean && node scripts/engine-smoke.mjs",
+    "fmt": "bash scripts/fmt.sh",
+    "lint": "bash scripts/lint.sh",
+    "install:pre-commit": "bash scripts/install-pre-commit.sh",
+    "dev": "pnpm --filter web dev",
+    "dev:all": "concurrently -k \"pnpm engine\" \"pnpm dev\""
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
+}

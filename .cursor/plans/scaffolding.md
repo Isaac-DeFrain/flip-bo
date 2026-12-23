@@ -118,22 +118,6 @@ Handlers stay thin wrappers over pure `GameLogic` functions.
 
 ---
 
-## Root scripts
-
-```json
-{
-  "build:lean": "lake -d lean build",
-  "engine": "lake -d lean exe flip-bo-engine -- serve",
-  "test": "pnpm build:lean && vitest run",
-  "dev": "pnpm --filter web dev",
-  "dev:all": "concurrently -k \"pnpm engine\" \"pnpm dev\""
-}
-```
-
-Use **`nix develop -c`** for all commands when the flake is present.
-
----
-
 ## Testing
 
 1. **Vitest `globalSetup`:** `build:lean`, `startEngine()`, set `FLIP_BO_ENGINE_ADDR`, stop daemon on teardown.
@@ -154,6 +138,7 @@ Use **`nix develop -c`** for all commands when the flake is present.
 
 - **README.md** — env vars (`FLIP_BO_ENGINE`, `FLIP_BO_ENGINE_ADDR`), daemon model, `pnpm test`, `pnpm dev:all`, server-only engine, future player WebSockets.
 - **`.gitignore`** — `node_modules`, `.next`, `lean/.lake`, Vitest cache.
+- **Git hooks** — `pnpm install:pre-commit` copies `scripts/pre-commit` into gitignored `.githooks/` and sets `core.hooksPath`; hook runs `fmt`, `lint`, `test`.
 
 ---
 
@@ -180,7 +165,7 @@ Use **`nix develop -c`** for all commands when the flake is present.
 
 ## Verification
 
-**Today** (Lean + flake only; no root `package.json` yet):
+**Today** (Lean + flake + root smoke test):
 
 ```bash
 nix develop -c lake -d lean build
@@ -190,7 +175,7 @@ nix develop -c lake -d lean exe flip-bo-engine -- serve
 nix flake check
 ```
 
-**After** `packages/engine-node`, root scripts, and `apps/web` land:
+**After** `packages/engine-node` and `apps/web` land (Vitest can augment or replace the smoke script):
 
 ```bash
 nix develop -c pnpm install

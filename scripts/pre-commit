@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+run() {
+  if command -v nix >/dev/null 2>&1 && [[ -f flake.nix ]]; then
+    nix develop -c "$@"
+  else
+    "$@"
+  fi
+}
+
+echo "=== fmt ==="
+run bash scripts/fmt.sh
+
+if ! git diff --quiet --exit-code; then
+  echo "pre-commit: formatters changed files; review, stage, and commit again."
+  git diff --stat
+  exit 1
+fi
+
+echo "=== lint ==="
+run bash scripts/lint.sh
+
+echo "=== test ==="
+run pnpm test
