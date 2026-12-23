@@ -20,6 +20,9 @@ partial def parseServe (args : List String) (port : UInt16) : Except ParseError 
   | "--port" :: [] => .error .missingPortValue
   | unknown :: _ => .error (.unknownArg unknown)
 
+end FlipBo
+
+open FlipBo in
 def main (args : List String) : IO UInt32 := do
   match args with
   | "serve" :: rest =>
@@ -39,5 +42,3 @@ def main (args : List String) : IO UInt32 := do
   | _ =>
     IO.eprintln usage
     return 1
-
-end FlipBo

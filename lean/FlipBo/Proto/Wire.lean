@@ -15,7 +15,7 @@ partial def encodeVarint (n : UInt64) : ByteArray :=
 
 partial def decodeVarint (bs : ByteArray) (i : Nat) : Option (UInt64 × Nat) :=
   let rec loop (shift : UInt64) (i : Nat) (acc : UInt64) : Option (UInt64 × Nat) :=
-    if h : i < bs.size then
+    if i < bs.size then
       let b := bs.get! i
       let acc' := acc + ((UInt64.ofNat (b.toNat % 128)) <<< shift)
       if b.toNat < 128 then

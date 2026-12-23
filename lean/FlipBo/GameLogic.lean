@@ -1,20 +1,17 @@
 namespace FlipBo
 
-inductive Suit where
-  | hearts
-  | diamonds
-  | clubs
-  | spades
+inductive Sign where
+  | Pos | Neg
   deriving Repr, DecidableEq
 
-inductive Rank where
-  | ace | two | three | four | five | six | seven | eight | nine | ten
-  | jack | queen | king
+inductive Number where
+  | one | two | three | four | five | six | seven | eight | nine | ten
+  | eleven | twelve
   deriving Repr, DecidableEq
 
 structure Card where
-  suit : Suit
-  rank : Rank
+  sign : Sign
+  number : Number
   deriving Repr, DecidableEq
 
 structure GameState where
