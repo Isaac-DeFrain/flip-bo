@@ -26,24 +26,25 @@ def testRules : Rules :=
 
 abbrev Card := _root_.Card testRules
 abbrev Player := Game.Player testRules.numPlayers
-abbrev Play := Game.Play testRules
+abbrev Move := Game.Move testRules
+abbrev Turn := Game.Turn testRules
 abbrev State := Game.State Lcg testRules
 abbrev PileNumber := Game.PileNumber testRules
 
 def validPlayOnPile (pile : List Card) (card : Card) : Bool :=
   Game.validPlayOnPile pile card
 
-def legalPlay (st : State) (p : Play) : Bool :=
-  Game.State.legalPlay st p
+def legalMove (st : State) (m : Move) : Bool :=
+  Game.State.legalMove st m
 
-def legalPlays (st : State) : List Play :=
-  Game.State.legalPlays st
+def legalMoves (st : State) : List Move :=
+  Game.State.legalMoves st
 
-def isLegalPlaySeq (st : State) (moves : List Play) : Bool :=
-  Game.State.isLegalPlaySeq st moves
+def isLegalTurn (st : State) (turn : Turn) : Bool :=
+  Game.State.isLegalTurn st turn
 
-def runPlays (st : State) (moves : List Play) : Option State :=
-  Game.State.runPlays st moves
+def runTurn (st : State) (turn : Turn) : Option State :=
+  Game.State.runTurn st turn
 
 def tablePile (st : State) (pile : PileNumber) : List Card :=
   Game.tablePile st.playedCards pile
@@ -80,18 +81,18 @@ example : validPlayOnPile [card₁ .Pos] (card₂ .Neg) = false := rfl
 def st₀ : State :=
   mkState [card₁ .Pos, card₁ .Neg] fillerDeck [] (Lcg.ofSeed 7)
 
-#guard legalPlays st₀ |>.all (legalPlay st₀ ·)
-#guard (legalPlays st₀).contains (.playCard pile₀ (card₁ .Pos))
-#guard (legalPlays st₀).contains (.discard (card₁ .Neg))
-#guard !(legalPlays st₀).contains (.playCard pile₀ (card₂ .Pos))
+#guard legalMoves st₀ |>.all (legalMove st₀ ·)
+#guard (legalMoves st₀).contains (.playCard pile₀ (card₁ .Pos))
+#guard (legalMoves st₀).contains (.discard (card₁ .Neg))
+#guard !(legalMoves st₀).contains (.playCard pile₀ (card₂ .Pos))
 
-def validMoves : List Play :=
+def validTurn : Turn :=
   [.playCard pile₀ (card₁ .Pos), .discard (card₁ .Neg)]
 
-def invalidOpen : List Play :=
+def invalidOpen : Turn :=
   [.playCard pile₀ (card₂ .Pos)]
 
-def invalidCard : List Play :=
+def invalidCard : Turn :=
   [.playCard pile₀ (card₁ .Pos), .playCard pile₁ (card₁ .Pos)]
 
 def stMax : State :=
@@ -101,13 +102,13 @@ def stMax : State :=
 def stDeckTopOnly : State :=
   mkState [] fillerDeck [card₁ .Pos, card₁ .Neg] (Lcg.ofSeed 1)
 
-#guard (legalPlays stDeckTopOnly).contains (.playCard pile₀ (card₁ .Pos))
-#guard !(legalPlays stDeckTopOnly).contains (.playCard pile₀ (card₁ .Neg))
+#guard (legalMoves stDeckTopOnly).contains (.playCard pile₀ (card₁ .Pos))
+#guard !(legalMoves stDeckTopOnly).contains (.playCard pile₀ (card₁ .Neg))
 
-def maxThenDiscard : List Play :=
+def maxThenDiscard : Turn :=
   [.playCard pile₀ (card₁ .Pos), .playCard pile₀ (card₂ .Pos), .discard (card₁ .Neg)]
 
-def capPlayMoves : List Play :=
+def capTurn : Turn :=
   [.playCard pile₀ (card₁ .Pos), .playCard pile₀ (card₂ .Pos)]
 
 def pilesAtCap : Vector (List Card) testRules.maxPiles :=
@@ -127,7 +128,7 @@ def afterCapPlayNeg :=
 #guard Game.tablePile (rules := testRules) afterCapPlayNeg.1 pile₀ == []
 #guard afterCapPlayNeg.2 == [card₂ .Neg, card₁ .Neg]
 
-#guard match runPlays stMax capPlayMoves with
+#guard match runTurn stMax capTurn with
   | some st =>
     tablePile st pile₀ == [] &&
       st.discardPile == [card₂ .Pos, card₁ .Pos]
@@ -179,13 +180,13 @@ def newSt : State := Game.newGame testRules 42
 
 def runIO : IO Unit := do
   let tests : List (String × Bool) := [
-    ("valid sequence", isLegalPlaySeq st₀ validMoves),
-    ("invalid open on empty pile", !isLegalPlaySeq st₀ invalidOpen),
-    ("card not in hand", !isLegalPlaySeq st₀ invalidCard),
-    ("max card then discard", isLegalPlaySeq stMax maxThenDiscard),
-    ("legalPlay rejects bad open", !legalPlay st₀ (.playCard pile₀ (card₂ .Pos))),
-    ("player deck top playable", legalPlay stDeckTopOnly (.playCard pile₀ (card₁ .Pos))),
-    ("hidden player deck card rejected", !legalPlay stDeckTopOnly (.playCard pile₀ (card₁ .Neg))),
+    ("valid turn", isLegalTurn st₀ validTurn),
+    ("invalid open on empty pile", !isLegalTurn st₀ invalidOpen),
+    ("card not in hand", !isLegalTurn st₀ invalidCard),
+    ("max card then discard", isLegalTurn stMax maxThenDiscard),
+    ("legalMove rejects bad open", !legalMove st₀ (.playCard pile₀ (card₂ .Pos))),
+    ("player deck top playable", legalMove stDeckTopOnly (.playCard pile₀ (card₁ .Pos))),
+    ("hidden player deck card rejected", !legalMove stDeckTopOnly (.playCard pile₀ (card₁ .Neg))),
   ]
 
   let (successes, failures) := tests.partition (·.2)

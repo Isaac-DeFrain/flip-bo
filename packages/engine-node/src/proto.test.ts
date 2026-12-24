@@ -2,7 +2,7 @@ import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
 
 import {
-  ApplyPlayRequestSchema,
+  ApplyTurnRequestSchema,
   GameStateReplySchema,
   NewGameRequestSchema,
   RequestSchema,
@@ -12,12 +12,13 @@ import {
   CardSign,
   CardSchema,
   GameStateSchema,
+  MoveSchema,
   PerspectiveSchema,
   PileSchema,
-  PlaySchema,
   PlayerPublicInfoSchema,
   PlayerStateSchema,
   RulesSchema,
+  TurnSchema,
 } from './gen/flip_bo/rules/v1/rules_pb.js';
 
 const sampleCard = create(CardSchema, { sign: CardSign.POS, number: 1 });
@@ -35,7 +36,7 @@ describe('flip_bo.rules.v1', () => {
     expect(decoded).toEqual(msg);
   });
 
-  it('round-trips GameState, Perspective, and Play oneofs', () => {
+  it('round-trips GameState, Perspective, Move, and Turn', () => {
     const pile = create(PileSchema, { cards: [sampleCard] });
     const gameState = create(GameStateSchema, {
       playedPiles: [pile],
@@ -69,19 +70,22 @@ describe('flip_bo.rules.v1', () => {
       perspective,
     );
 
-    const discardPlay = create(PlaySchema, {
+    const discardMove = create(MoveSchema, {
       kind: { case: 'discard', value: { card: sampleCard } },
     });
-    const playCard = create(PlaySchema, {
+    const playCardMove = create(MoveSchema, {
       kind: { case: 'playCard', value: { pile: 0, card: sampleCard } },
     });
-    expect(fromBinary(PlaySchema, toBinary(PlaySchema, discardPlay))).toEqual(discardPlay);
-    expect(fromBinary(PlaySchema, toBinary(PlaySchema, playCard))).toEqual(playCard);
+    expect(fromBinary(MoveSchema, toBinary(MoveSchema, discardMove))).toEqual(discardMove);
+    expect(fromBinary(MoveSchema, toBinary(MoveSchema, playCardMove))).toEqual(playCardMove);
+
+    const turn = create(TurnSchema, { moves: [discardMove, playCardMove] });
+    expect(fromBinary(TurnSchema, toBinary(TurnSchema, turn))).toEqual(turn);
   });
 });
 
 describe('flip_bo.engine.v1', () => {
-  it('round-trips NewGame and ApplyPlay request shapes', () => {
+  it('round-trips NewGame and ApplyTurn request shapes', () => {
     const newGame = create(RequestSchema, {
       payload: { case: 'newGame', value: create(NewGameRequestSchema, { seed: 99n }) },
     });
@@ -90,11 +94,15 @@ describe('flip_bo.engine.v1', () => {
     const state = create(GameStateSchema, { currentPlayer: 0, rngState: 1n });
     const apply = create(RequestSchema, {
       payload: {
-        case: 'applyPlay',
-        value: create(ApplyPlayRequestSchema, {
+        case: 'applyTurn',
+        value: create(ApplyTurnRequestSchema, {
           state,
-          play: create(PlaySchema, {
-            kind: { case: 'playCard', value: { pile: 2, card: sampleCard } },
+          turn: create(TurnSchema, {
+            moves: [
+              create(MoveSchema, {
+                kind: { case: 'playCard', value: { pile: 2, card: sampleCard } },
+              }),
+            ],
           }),
         }),
       },
@@ -102,15 +110,19 @@ describe('flip_bo.engine.v1', () => {
     expect(fromBinary(RequestSchema, toBinary(RequestSchema, apply))).toEqual(apply);
   });
 
-  it('round-trips GameStateReply with legal_plays', () => {
+  it('round-trips GameStateReply with legal_turns', () => {
     const reply = create(ResponseSchema, {
       payload: {
         case: 'gameState',
         value: create(GameStateReplySchema, {
           state: create(GameStateSchema, { currentPlayer: 0, rngState: 7n }),
-          legalPlays: [
-            create(PlaySchema, {
-              kind: { case: 'discard', value: { card: sampleCard } },
+          legalTurns: [
+            create(TurnSchema, {
+              moves: [
+                create(MoveSchema, {
+                  kind: { case: 'discard', value: { card: sampleCard } },
+                }),
+              ],
             }),
           ],
         }),

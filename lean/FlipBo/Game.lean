@@ -13,10 +13,12 @@ instance {numPlayers : Nat} : BEq (Player numPlayers) :=
 
 abbrev PileNumber (rules : Rules) := Fin rules.maxPiles
 
-inductive Play (rules : Rules) where
+inductive Move (rules : Rules) where
   | discard (card : Card rules)
   | playCard (pile : PileNumber rules) (card : Card rules)
 deriving Repr, DecidableEq
+
+abbrev Turn (rules : Rules) := List (Move rules)
 
 /-! Authoritative `State` holds secrets (`drawPile`, full `playerHand` for every seat, hidden
     `playerDeck` tails). Use `Perspective` for what a seated player may see.
@@ -28,7 +30,8 @@ deriving Repr, DecidableEq
     **Visibility (`Perspective`):** the viewer sees all of their own hand; for every seat, the deck
     top, total deck count, and full scratch piles; plus table piles. No other hands, no draw pile.
 
-    **Play:** hand or top of `playerDeck` (list head); win when `playerDeck` is empty. -/
+    **Move:** hand or top of `playerDeck` (list head); win when `playerDeck` is empty. A **turn** is a
+    legal sequence of moves for the current seat (ends on discard or when no moves remain). -/
 structure State (ρ : Type u) [Rng ρ] (rules : Rules) where
   playedCards : Vector (List (Card rules)) rules.maxPiles
   /-- Face-down shared draw pile (not included in `Perspective`). -/
@@ -277,30 +280,30 @@ def beginTurn {rules ρ} [Rng ρ] (st : Game.State ρ rules) :
     Game.State ρ rules :=
   st.topUpHand st.currentPlayer
 
-def legalPlay {rules ρ} [Rng ρ] (st : Game.State ρ rules) (p : Play rules) : Bool :=
+def legalMove {rules ρ} [Rng ρ] (st : Game.State ρ rules) (m : Move rules) : Bool :=
   let hand := st.playerHand st.currentPlayer
   let deck := st.playerDeck st.currentPlayer
-  match p with
+  match m with
   | .discard card =>
     playerCanUseCard hand deck card
   | .playCard pile card =>
     playerCanUseCard hand deck card && validPlayOnPile (tablePile st.playedCards pile) card
 
-def legalPlays {rules ρ} [Rng ρ] (st : Game.State ρ rules) : List (Play rules) :=
+def legalMoves {rules ρ} [Rng ρ] (st : Game.State ρ rules) : List (Move rules) :=
   let hand := st.playerHand st.currentPlayer
   let deck := st.playerDeck st.currentPlayer
   let cards := playableCards hand deck
   let piles := List.finRange rules.maxPiles
   let candidates :=
     cards.flatMap fun card =>
-      Play.discard card ::
-        piles.map fun pile => Play.playCard pile card
-  candidates.filter (st.legalPlay ·)
+      Move.discard card ::
+        piles.map fun pile => Move.playCard pile card
+  candidates.filter (st.legalMove ·)
 
-def play {rules ρ} [Rng ρ] (st : Game.State ρ rules) (p : Play rules) : Option (Game.State ρ rules) :=
-  if !st.legalPlay p then none
+def applyMove {rules ρ} [Rng ρ] (st : Game.State ρ rules) (m : Move rules) : Option (Game.State ρ rules) :=
+  if !st.legalMove m then none
   else
-    match p with
+    match m with
     | .discard card => do
       let (hand', deck') ←
         takePlayerCard (st.playerHand st.currentPlayer) (st.playerDeck st.currentPlayer) card
@@ -340,37 +343,38 @@ def play {rules ρ} [Rng ρ] (st : Game.State ρ rules) (p : Play rules) : Optio
 end State
 
 structure LegalStep {ρ} [Rng ρ] (rules : Rules) (stBefore : Game.State ρ rules) where
-  move : Play rules
+  move : Move rules
   stAfter : Game.State ρ rules
   hn : 0 < rules.numPlayers
-  legal : stBefore.legalPlay move = true
-  applied : State.play stBefore move = some stAfter
+  legal : stBefore.legalMove move = true
+  applied : State.applyMove stBefore move = some stAfter
 
 inductive LegalTrace {ρ} [Rng ρ] (rules : Rules) : Game.State ρ rules → Type
   | stop (st₀ : Game.State ρ rules) : LegalTrace rules st₀
   | step {st} (s : LegalStep rules st) (rest : LegalTrace rules s.stAfter) :
       LegalTrace rules st
 
-def LegalTrace.plays {rules ρ} [Rng ρ] {st : Game.State ρ rules} :
-    LegalTrace rules st → List (Play rules)
+def LegalTrace.moves {rules ρ} [Rng ρ] {st : Game.State ρ rules} :
+    LegalTrace rules st → List (Move rules)
   | .stop _ => []
-  | .step s rest => s.move :: plays rest
+  | .step s rest => s.move :: moves rest
 
 def LegalTrace.finalState {rules ρ} [Rng ρ] {st : Game.State ρ rules} :
     LegalTrace rules st → Game.State ρ rules
   | .stop st' => st'
   | .step _ rest => finalState rest
 
-partial def State.runPlays {rules ρ} [Rng ρ] (st : Game.State ρ rules) (moves : List (Play rules)) : Option (Game.State ρ rules) :=
+partial def State.runTurn {rules ρ} [Rng ρ] (st : Game.State ρ rules) (moves : List (Move rules)) :
+    Option (Game.State ρ rules) :=
   match moves with
   | [] => some st
-  | p :: rest =>
-    if !st.legalPlay p then none
-    else match st.play p with
+  | m :: rest =>
+    if !st.legalMove m then none
+    else match st.applyMove m with
       | none => none
-      | some st' => st'.runPlays rest
+      | some st' => st'.runTurn rest
 
-def State.isLegalPlaySeq {rules ρ} [Rng ρ] (st : Game.State ρ rules) (moves : List (Play rules)) : Bool :=
-  (st.runPlays moves).isSome
+def State.isLegalTurn {rules ρ} [Rng ρ] (st : Game.State ρ rules) (turn : Turn rules) : Bool :=
+  (st.runTurn turn).isSome
 
 end Game

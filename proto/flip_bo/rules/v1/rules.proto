@@ -30,11 +30,15 @@ message PlayCard {
   Card card = 2;
 }
 
-message Play {
+message Move {
   oneof kind {
     Discard discard = 1;
     PlayCard play_card = 2;
   }
+}
+
+message Turn {
+  repeated Move moves = 1;
 }
 
 // Table or scratch stack; top card is the first element (Lean list head).

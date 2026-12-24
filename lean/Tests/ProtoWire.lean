@@ -13,7 +13,7 @@ open Card
 namespace ProtoWireTests
 
 abbrev WireState := FlipBo.Proto.WireState
-abbrev WirePlay := FlipBo.Proto.WirePlay
+abbrev WireMove := FlipBo.Proto.WireMove
 abbrev WireCard := Card stdRules
 
 def sampleState : WireState :=
@@ -22,15 +22,19 @@ def sampleState : WireState :=
 def card₁ : WireCard :=
   { sign := .Pos, number := ⟨0, by decide⟩ }
 
-def sampleDiscard : WirePlay :=
+def sampleDiscard : WireMove :=
   .discard card₁
 
-def samplePlayCard : WirePlay :=
+def samplePlayCard : WireMove :=
   .playCard ⟨0, stdRules.maxPiles_pos⟩ card₁
 
+def sampleTurn : List WireMove :=
+  [sampleDiscard]
+
 #guard decodeCard (encodeCard card₁) == some card₁
-#guard decodePlay (encodePlay sampleDiscard) == some sampleDiscard
-#guard decodePlay (encodePlay samplePlayCard) == some samplePlayCard
+#guard decodeMove (encodeMove sampleDiscard) == some sampleDiscard
+#guard decodeMove (encodeMove samplePlayCard) == some samplePlayCard
+#guard decodeTurn (encodeTurn sampleTurn) == sampleTurn
 
 def runIO : IO Unit := do
   match wireToState (stateToWire sampleState) with
@@ -46,10 +50,12 @@ def runIO : IO Unit := do
   let enc := encodeGameStateFull sampleState
   unless (decodeCard (encodeCard card₁) == some card₁) do
     throw (IO.userError "card round-trip failed")
-  unless (decodePlay (encodePlay sampleDiscard) == some sampleDiscard) do
+  unless (decodeMove (encodeMove sampleDiscard) == some sampleDiscard) do
     throw (IO.userError "discard round-trip failed")
-  unless (decodePlay (encodePlay samplePlayCard) == some samplePlayCard) do
+  unless (decodeMove (encodeMove samplePlayCard) == some samplePlayCard) do
     throw (IO.userError "playCard round-trip failed")
+  unless decodeTurn (encodeTurn sampleTurn) == sampleTurn do
+    throw (IO.userError "turn round-trip failed")
   match decodeGameState enc with
   | none => throw (IO.userError "decodeGameState failed")
   | some w =>

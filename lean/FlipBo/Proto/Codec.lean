@@ -13,7 +13,7 @@ open Lcg
 /-! Protobuf encode/decode for `flip_bo.rules.v1` messages (`stdRules` / `Lcg` only). -/
 
 abbrev WireState := Game.State Lcg stdRules
-abbrev WirePlay := Game.Play stdRules
+abbrev WireMove := Game.Move stdRules
 abbrev WireCard := Card stdRules
 
 def finOfFace (face : Nat) : Option (Fin stdRules.maxCardNumber) :=
@@ -236,8 +236,8 @@ def decodeGameStateFull (bs : ByteArray) : Option WireState := do
   let w ← decodeGameState bs
   wireToState w
 
-def encodePlay (p : WirePlay) : ByteArray :=
-  match p with
+def encodeMove (m : WireMove) : ByteArray :=
+  match m with
   | .discard card =>
     encodeSubmessage 1 (encodeSubmessage 1 (encodeCard card))
   | .playCard pile card =>
@@ -256,7 +256,7 @@ def decodeDiscardPayload (bs : ByteArray) : Option WireCard := do
       pure acc
   acc.found
 
-def decodePlayCardPayload (bs : ByteArray) : Option WirePlay := do
+def decodePlayCardPayload (bs : ByteArray) : Option WireMove := do
   let (pile?, card?) ← foldFields bs 0 bs.size (none, none) fun (pile?, card?) fieldNum wireType payload =>
     if fieldNum == 1 then
       do
@@ -275,29 +275,58 @@ def decodePlayCardPayload (bs : ByteArray) : Option WirePlay := do
   else
     none
 
-structure PlayAcc where found : Option WirePlay
+structure MoveAcc where found : Option WireMove
 
-def decodePlay (bs : ByteArray) : Option WirePlay := do
-  let acc ← foldFields bs 0 bs.size ({ found := none } : PlayAcc) fun acc fieldNum wireType payload =>
+def decodeMove (bs : ByteArray) : Option WireMove := do
+  let acc ← foldFields bs 0 bs.size ({ found := none } : MoveAcc) fun acc fieldNum wireType payload =>
     if acc.found.isSome then
       pure acc
     else if fieldNum == 1 && wireType == 2 then
       do
         let c ← decodeDiscardPayload payload
-        pure ({ found := some (Play.discard c) } : PlayAcc)
+        pure ({ found := some (Move.discard c) } : MoveAcc)
     else if fieldNum == 2 && wireType == 2 then
       do
         let p ← decodePlayCardPayload payload
-        pure ({ found := some p } : PlayAcc)
+        pure ({ found := some p } : MoveAcc)
     else
       pure acc
   acc.found
 
-def encodePlaysField (plays : List WirePlay) : ByteArray :=
-  plays.foldl (fun acc p => bytesAppend acc (encodeSubmessage 2 (encodePlay p))) ByteArray.empty
+def encodeTurn (turn : List WireMove) : ByteArray :=
+  turn.foldl (fun acc m => bytesAppend acc (encodeSubmessage 1 (encodeMove m))) ByteArray.empty
 
-partial def decodePlaysRepeated (bs : ByteArray) : List WirePlay :=
-  let rec loop (i : Nat) (acc : List WirePlay) : List WirePlay :=
+partial def decodeMovesRepeated (bs : ByteArray) : List WireMove :=
+  let rec loop (i : Nat) (acc : List WireMove) : List WireMove :=
+    if i ≥ bs.size then
+      acc
+    else
+      match decodeVarint bs i with
+      | none => acc
+      | some (key, j) =>
+        let f := key >>> 3
+        let wireType := key &&& 7
+        if f == 1 && wireType == 2 then
+          match extractSubmessage bs j with
+          | some (payload, endIdx) =>
+            match decodeMove payload with
+            | some m => loop endIdx (acc ++ [m])
+            | none => acc
+          | none => acc
+        else
+          match skipField bs j wireType with
+          | some endIdx => loop endIdx acc
+          | none => acc
+  loop 0 []
+
+def decodeTurn (bs : ByteArray) : List WireMove :=
+  decodeMovesRepeated bs
+
+def encodeTurnsField (turns : List (List WireMove)) : ByteArray :=
+  turns.foldl (fun acc turn => bytesAppend acc (encodeSubmessage 2 (encodeTurn turn))) ByteArray.empty
+
+partial def decodeTurnsRepeated (bs : ByteArray) : List (List WireMove) :=
+  let rec loop (i : Nat) (acc : List (List WireMove)) : List (List WireMove) :=
     if i ≥ bs.size then
       acc
     else
@@ -309,9 +338,7 @@ partial def decodePlaysRepeated (bs : ByteArray) : List WirePlay :=
         if f == 2 && wireType == 2 then
           match extractSubmessage bs j with
           | some (payload, endIdx) =>
-            match decodePlay payload with
-            | some p => loop endIdx (acc ++ [p])
-            | none => acc
+            loop endIdx (acc ++ [decodeTurn payload])
           | none => acc
         else
           match skipField bs j wireType with

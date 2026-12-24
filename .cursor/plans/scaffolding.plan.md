@@ -44,7 +44,7 @@ flowchart LR
 | Path                                   | Purpose                                                                |
 | -------------------------------------- | ---------------------------------------------------------------------- |
 | `flake.nix`                            | `flake-utils` + `nixpkgs`; `devShell`: `elan`, `nodejs`, `pnpm`, `buf` |
-| `proto/flip_bo/rules/v1/rules.proto`   | Domain types: `Rules`, `Card`, `Play`                                  |
+| `proto/flip_bo/rules/v1/rules.proto`   | Domain types: `Rules`, `Card`, `Move`, `Turn`                          |
 | `proto/flip_bo/engine/v1/engine.proto` | RPC `Ping`, `GameRulesRequest`, `oneof` request/response               |
 | `buf.yaml`, `buf.gen.yaml`             | Generate TS into `packages/engine-node/src/gen/`                       |
 | `lean/`                                | Lake project, `flip-bo-engine` + `flip-bo-tests` executables           |
@@ -73,7 +73,8 @@ Malformed length (zero, over 1 MiB, or truncated): close the connection. Undecod
 | -------------------------------- | ---------------------------------------------------------- |
 | `Rules`                          | `FlipBo.Rules`                                             |
 | `Card`, `CardSign`               | `FlipBo.Card` (`number` = face value 1..`max_card_number`) |
-| `Play` (`discard` / `play_card`) | `Game.Play` (`pile` = 0-indexed)                           |
+| `Move` (`discard` / `play_card`) | `Game.Move` (`pile` = 0-indexed)                           |
+| `Turn` (`repeated Move moves`)   | `Game.Turn` = legal sequence of moves for the current seat |
 
 `proto/flip_bo/engine/v1/engine.proto`:
 
@@ -129,9 +130,9 @@ message GameState {
 | Request                                | Response                                        |
 | -------------------------------------- | ----------------------------------------------- |
 | `NewGameRequest { uint64 seed }`       | `GameStateReply`                                |
-| `ApplyPlayRequest { GameState; Play }` | `GameStateReply`, or `Error { "illegal_play" }` |
+| `ApplyTurnRequest { GameState; Turn }` | `GameStateReply`, or `Error { "illegal_turn" }` |
 
-`GameStateReply { GameState state = 1; repeated Play legal_plays = 2; }`. Lean computes `legal_plays` so the UI never re-implements `validPlayOnPile` or `legalPlay`.
+`GameStateReply { GameState state = 1; repeated Turn legal_turns = 2; }`. Lean computes `legal_turns` so the UI never re-implements `validPlayOnPile` or `legalMove`.
 
 ---
 
@@ -146,7 +147,7 @@ message GameState {
 | `FlipBo/Rules.lean`        | `Rules` structure (limits + positivity proofs)                     |
 | `FlipBo/Card.lean`         | `Card`, signs, `natNumber` (1-indexed face value)                  |
 | `FlipBo/Rng.lean`          | Deterministic RNG for draws                                        |
-| `FlipBo/Game.lean`         | `State`, `Play`, legality, turn flow                               |
+| `FlipBo/Game.lean`         | `State`, `Move`, `Turn`, legality, turn flow                       |
 | `FlipBo/Logic.lean`        | `stdRules`, production abbreviations, re-exports                   |
 | `FlipBo/Proto/Wire.lean`   | Minimal protobuf wire encode/decode for v0 RPCs                    |
 | `FlipBo/Server.lean`       | `Std.Async.TCP`: bind, listen, accept, framed read/write, dispatch |
@@ -174,8 +175,7 @@ Handlers stay thin wrappers over pure `FlipBo.Logic` / `Game` functions.
 **Needed for the frontend:**
 
 - `Game.fullDeck rules` + `Game.newGame rules seed`: shuffle, deal hands and player decks; RPC layer may call `beginTurn` after deal. Deck composition via `Rules.cardDistribution` (`stdRules`: `numPlayers * 2` per value).
-- `Game.State.legalPlays st : List (Play rules)`: enumerate the hand against every pile plus discard, filtered by `legalPlay`.
-- `Proto/Wire.lean`: nested/repeated message encode **and decode** (`GameState`, `Play`), plus a round-trip `#guard` test in `Tests/`.
+- `Proto/Wire.lean`: nested/repeated message encode **and decode** (`GameState`, `Move`, `Turn`), plus a round-trip `#guard` test in `Tests/`.
 - `Game.State.hasWon`: empty `playerDeck`. Draw: `topUpHand` uses `drawPile` only; when empty, `discardPile` shuffles into `drawPile` and discard clears. Visibility: `State.perspective viewer` (no draw pile; viewer's full hand; every seat's deck top + deck count + scratch piles + table).
 
 ---
@@ -238,14 +238,14 @@ Handlers stay thin wrappers over pure `FlipBo.Logic` / `Game` functions.
 
 - **Mouse/touch:** select a hand card, then a highlighted target (table pile or own scratch pile = discard).
 - **Keyboard (SNES pad):** arrows move a blinking cursor, `Z` = A (confirm), `X` = B (cancel), `Enter` = Start.
-- Targets highlight **only** when the selected card appears in `legal_plays` from the engine.
-- An illegal or rejected play shows a message in the dialog window. State is unchanged.
+- Targets highlight **only** when the selected card appears in a `legal_turns` move from the engine.
+- An illegal or rejected turn shows a message in the dialog window. State is unchanged.
 
 ### Hotseat flow
 
-- The Node **game store** (`Map<gameId, GameState>`, in memory) holds full state. The browser receives a **view model**: the current player's hand, public piles, opponent hand **count**, scratch tops, and `legal_plays`.
+- The Node **game store** (`Map<gameId, GameState>`, in memory) holds full state. The browser receives a **view model**: the current player's hand, public piles, opponent hand **count**, scratch tops, and `legal_turns`.
 - After each turn change, a **"Pass to Player N — press Start"** interstitial hides the board so the next player can't see the previous hand.
-- Server Actions: `newGame(seed?)`, `submitPlay(gameId, play)`, `getView(gameId)`.
+- Server Actions: `newGame(seed?)`, `submitTurn(gameId, turn)`, `getView(gameId)`.
 
 ### `apps/web` structure
 
@@ -272,7 +272,7 @@ public/sprites/             card back, frame, felt (pixel PNGs)
 
 ## Testing
 
-1. **Lean `flip-bo-tests`:** `lake -d lean exe flip-bo-tests` — `#guard` assertions on play sequences under tiny `testRules`.
+1. **Lean `flip-bo-tests`:** `lake -d lean exe flip-bo-tests` — `#guard` assertions on turn sequences under tiny `testRules`.
 2. **Node `scripts/engine-smoke.mjs`:** spawn engine, framed `Ping` / `GameRules` / bad request on one TCP connection (raw bytes, no TS codegen yet).
 3. **Root `pnpm test`:** `build:lean` → `flip-bo-tests` → `engine-smoke.mjs`.
 4. **`nix flake check`:** `checks.lean-ts` layout smoke (`lean/`, `proto/`, buf config). Full lake + `pnpm test` locally via **Verification** below.
@@ -281,8 +281,8 @@ Future: Vitest `globalSetup` with `startEngine()` when `engine-node` lands.
 
 Frontend:
 
-- **Vitest:** `viewModel.ts` (other player's hand never leaks), `gameStore.ts`, and Server Actions against a real engine (`NewGame` then `ApplyPlay`, legal and illegal).
-- **Engine smoke:** add `NewGame` and an illegal `ApplyPlay` case to `scripts/engine-smoke.mjs`.
+- **Vitest:** `viewModel.ts` (other player's hand never leaks), `gameStore.ts`, and Server Actions against a real engine (`NewGame` then `ApplyTurn`, legal and illegal).
+- **Engine smoke:** `NewGame`, legal `ApplyTurn`, and `illegal_turn` in `scripts/engine-smoke.mjs`.
 - **Visual check:** browser screenshot at 1x/2x/3x. Card numerals readable at 1x, and sign distinguishable in grayscale.
 
 ---
@@ -327,9 +327,9 @@ Frontend:
 - [x] TS codegen (`packages/engine-node/src/gen/`, `buf generate`)
 - [ ] `packages/engine-node` TCP client (`startEngine`, `callEngine`) + engine Vitest
 - [ ] `apps/web` + engine-smoke route
-- [x] Lean `fullDeck` / `newGame` / `legalPlays` (`Rules.cardDistribution`; `stdRules` in `Logic.lean`)
-- [x] `rules.v1` `GameState` + `engine.v1` `NewGame` / `ApplyPlay` RPCs; `packages/engine-node` Vitest round-trips
-- [ ] Lean wire decode + round-trip tests for `GameState` / `Play`
+- [x] Lean `fullDeck` / `newGame` (`Rules.cardDistribution`; `stdRules` in `Logic.lean`)
+- [x] `rules.v1` `GameState` + `engine.v1` `NewGame` / `ApplyTurn` RPCs; `packages/engine-node` Vitest round-trips
+- [x] Lean wire decode + round-trip tests for `GameState` / `Move` / `Turn`
 - [ ] Frontend: palette, pixel font, `Window`, `Card` (legibility rules), `Pile`, `Hand`
 - [ ] Frontend: game store, view model, Server Actions, hotseat pass screen
 - [ ] Frontend: keyboard cursor controls + reduced-motion

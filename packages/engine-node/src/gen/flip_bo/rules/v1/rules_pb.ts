@@ -12,7 +12,7 @@ import type { Message } from '@bufbuild/protobuf';
 export const file_flip_bo_rules_v1_rules: GenFile =
   /*@__PURE__*/
   fileDesc(
-    'ChxmbGlwX2JvL3J1bGVzL3YxL3J1bGVzLnByb3RvEhBmbGlwX2JvLnJ1bGVzLnYxIn0KBVJ1bGVzEhcKD21heF9jYXJkX251bWJlchgBIAEoDRIRCgltYXhfcGlsZXMYAiABKA0SFQoNbWF4X2hhbmRfc2l6ZRgDIAEoDRITCgtudW1fcGxheWVycxgEIAEoDRIcChRtYXhfcGxheWVyX2RlY2tfc2l6ZRgFIAEoDSJACgRDYXJkEigKBHNpZ24YASABKA4yGi5mbGlwX2JvLnJ1bGVzLnYxLkNhcmRTaWduEg4KBm51bWJlchgCIAEoDSIvCgdEaXNjYXJkEiQKBGNhcmQYASABKAsyFi5mbGlwX2JvLnJ1bGVzLnYxLkNhcmQiPgoIUGxheUNhcmQSDAoEcGlsZRgBIAEoDRIkCgRjYXJkGAIgASgLMhYuZmxpcF9iby5ydWxlcy52MS5DYXJkIm0KBFBsYXkSLAoHZGlzY2FyZBgBIAEoCzIZLmZsaXBfYm8ucnVsZXMudjEuRGlzY2FyZEgAEi8KCXBsYXlfY2FyZBgCIAEoCzIaLmZsaXBfYm8ucnVsZXMudjEuUGxheUNhcmRIAEIGCgRraW5kIi0KBFBpbGUSJQoFY2FyZHMYASADKAsyFi5mbGlwX2JvLnJ1bGVzLnYxLkNhcmQilgEKEFBsYXllclB1YmxpY0luZm8SLQoIZGVja190b3AYASABKAsyFi5mbGlwX2JvLnJ1bGVzLnYxLkNhcmRIAIgBARIXCg9kZWNrX2NhcmRfY291bnQYAiABKA0SLQoNc2NyYXRjaF9waWxlcxgDIAMoCzIWLmZsaXBfYm8ucnVsZXMudjEuUGlsZUILCglfZGVja190b3AiswEKC1BlcnNwZWN0aXZlEicKB215X2hhbmQYASADKAsyFi5mbGlwX2JvLnJ1bGVzLnYxLkNhcmQSNQoJYnlfcGxheWVyGAIgAygLMiIuZmxpcF9iby5ydWxlcy52MS5QbGF5ZXJQdWJsaWNJbmZvEiwKDHBsYXllZF9waWxlcxgDIAMoCzIWLmZsaXBfYm8ucnVsZXMudjEuUGlsZRIWCg5jdXJyZW50X3BsYXllchgEIAEoDSKPAQoLUGxheWVyU3RhdGUSJAoEaGFuZBgBIAMoCzIWLmZsaXBfYm8ucnVsZXMudjEuQ2FyZBItCg1zY3JhdGNoX3BpbGVzGAIgAygLMhYuZmxpcF9iby5ydWxlcy52MS5QaWxlEisKC3BsYXllcl9kZWNrGAMgAygLMhYuZmxpcF9iby5ydWxlcy52MS5DYXJkIu0BCglHYW1lU3RhdGUSLAoMcGxheWVkX3BpbGVzGAEgAygLMhYuZmxpcF9iby5ydWxlcy52MS5QaWxlEikKCWRyYXdfcGlsZRgCIAMoCzIWLmZsaXBfYm8ucnVsZXMudjEuQ2FyZBIsCgxkaXNjYXJkX3BpbGUYAyADKAsyFi5mbGlwX2JvLnJ1bGVzLnYxLkNhcmQSLgoHcGxheWVycxgEIAMoCzIdLmZsaXBfYm8ucnVsZXMudjEuUGxheWVyU3RhdGUSFgoOY3VycmVudF9wbGF5ZXIYBSABKA0SEQoJcm5nX3N0YXRlGAYgASgEKksKCENhcmRTaWduEhkKFUNBUkRfU0lHTl9VTlNQRUNJRklFRBAAEhEKDUNBUkRfU0lHTl9QT1MQARIRCg1DQVJEX1NJR05fTkVHEAJCgAEKFGNvbS5mbGlwX2JvLnJ1bGVzLnYxQgpSdWxlc1Byb3RvUAGiAgNGUliqAg9GbGlwQm8uUnVsZXMuVjHKAg9GbGlwQm9cUnVsZXNcVjHiAhtGbGlwQm9cUnVsZXNcVjFcR1BCTWV0YWRhdGHqAhFGbGlwQm86OlJ1bGVzOjpWMWIGcHJvdG8z',
+    'ChxmbGlwX2JvL3J1bGVzL3YxL3J1bGVzLnByb3RvEhBmbGlwX2JvLnJ1bGVzLnYxIn0KBVJ1bGVzEhcKD21heF9jYXJkX251bWJlchgBIAEoDRIRCgltYXhfcGlsZXMYAiABKA0SFQoNbWF4X2hhbmRfc2l6ZRgDIAEoDRITCgtudW1fcGxheWVycxgEIAEoDRIcChRtYXhfcGxheWVyX2RlY2tfc2l6ZRgFIAEoDSJACgRDYXJkEigKBHNpZ24YASABKA4yGi5mbGlwX2JvLnJ1bGVzLnYxLkNhcmRTaWduEg4KBm51bWJlchgCIAEoDSIvCgdEaXNjYXJkEiQKBGNhcmQYASABKAsyFi5mbGlwX2JvLnJ1bGVzLnYxLkNhcmQiPgoIUGxheUNhcmQSDAoEcGlsZRgBIAEoDRIkCgRjYXJkGAIgASgLMhYuZmxpcF9iby5ydWxlcy52MS5DYXJkIm0KBE1vdmUSLAoHZGlzY2FyZBgBIAEoCzIZLmZsaXBfYm8ucnVsZXMudjEuRGlzY2FyZEgAEi8KCXBsYXlfY2FyZBgCIAEoCzIaLmZsaXBfYm8ucnVsZXMudjEuUGxheUNhcmRIAEIGCgRraW5kIi0KBFR1cm4SJQoFbW92ZXMYASADKAsyFi5mbGlwX2JvLnJ1bGVzLnYxLk1vdmUiLQoEUGlsZRIlCgVjYXJkcxgBIAMoCzIWLmZsaXBfYm8ucnVsZXMudjEuQ2FyZCKWAQoQUGxheWVyUHVibGljSW5mbxItCghkZWNrX3RvcBgBIAEoCzIWLmZsaXBfYm8ucnVsZXMudjEuQ2FyZEgAiAEBEhcKD2RlY2tfY2FyZF9jb3VudBgCIAEoDRItCg1zY3JhdGNoX3BpbGVzGAMgAygLMhYuZmxpcF9iby5ydWxlcy52MS5QaWxlQgsKCV9kZWNrX3RvcCKzAQoLUGVyc3BlY3RpdmUSJwoHbXlfaGFuZBgBIAMoCzIWLmZsaXBfYm8ucnVsZXMudjEuQ2FyZBI1CglieV9wbGF5ZXIYAiADKAsyIi5mbGlwX2JvLnJ1bGVzLnYxLlBsYXllclB1YmxpY0luZm8SLAoMcGxheWVkX3BpbGVzGAMgAygLMhYuZmxpcF9iby5ydWxlcy52MS5QaWxlEhYKDmN1cnJlbnRfcGxheWVyGAQgASgNIo8BCgtQbGF5ZXJTdGF0ZRIkCgRoYW5kGAEgAygLMhYuZmxpcF9iby5ydWxlcy52MS5DYXJkEi0KDXNjcmF0Y2hfcGlsZXMYAiADKAsyFi5mbGlwX2JvLnJ1bGVzLnYxLlBpbGUSKwoLcGxheWVyX2RlY2sYAyADKAsyFi5mbGlwX2JvLnJ1bGVzLnYxLkNhcmQi7QEKCUdhbWVTdGF0ZRIsCgxwbGF5ZWRfcGlsZXMYASADKAsyFi5mbGlwX2JvLnJ1bGVzLnYxLlBpbGUSKQoJZHJhd19waWxlGAIgAygLMhYuZmxpcF9iby5ydWxlcy52MS5DYXJkEiwKDGRpc2NhcmRfcGlsZRgDIAMoCzIWLmZsaXBfYm8ucnVsZXMudjEuQ2FyZBIuCgdwbGF5ZXJzGAQgAygLMh0uZmxpcF9iby5ydWxlcy52MS5QbGF5ZXJTdGF0ZRIWCg5jdXJyZW50X3BsYXllchgFIAEoDRIRCglybmdfc3RhdGUYBiABKAQqSwoIQ2FyZFNpZ24SGQoVQ0FSRF9TSUdOX1VOU1BFQ0lGSUVEEAASEQoNQ0FSRF9TSUdOX1BPUxABEhEKDUNBUkRfU0lHTl9ORUcQAkKAAQoUY29tLmZsaXBfYm8ucnVsZXMudjFCClJ1bGVzUHJvdG9QAaICA0ZSWKoCD0ZsaXBCby5SdWxlcy5WMcoCD0ZsaXBCb1xSdWxlc1xWMeICG0ZsaXBCb1xSdWxlc1xWMVxHUEJNZXRhZGF0YeoCEUZsaXBCbzo6UnVsZXM6OlYxYgZwcm90bzM',
   );
 
 /**
@@ -118,11 +118,11 @@ export const PlayCardSchema: GenMessage<PlayCard> =
   messageDesc(file_flip_bo_rules_v1_rules, 3);
 
 /**
- * @generated from message flip_bo.rules.v1.Play
+ * @generated from message flip_bo.rules.v1.Move
  */
-export type Play = Message<'flip_bo.rules.v1.Play'> & {
+export type Move = Message<'flip_bo.rules.v1.Move'> & {
   /**
-   * @generated from oneof flip_bo.rules.v1.Play.kind
+   * @generated from oneof flip_bo.rules.v1.Move.kind
    */
   kind:
     | {
@@ -143,12 +143,30 @@ export type Play = Message<'flip_bo.rules.v1.Play'> & {
 };
 
 /**
- * Describes the message flip_bo.rules.v1.Play.
- * Use `create(PlaySchema)` to create a new message.
+ * Describes the message flip_bo.rules.v1.Move.
+ * Use `create(MoveSchema)` to create a new message.
  */
-export const PlaySchema: GenMessage<Play> =
+export const MoveSchema: GenMessage<Move> =
   /*@__PURE__*/
   messageDesc(file_flip_bo_rules_v1_rules, 4);
+
+/**
+ * @generated from message flip_bo.rules.v1.Turn
+ */
+export type Turn = Message<'flip_bo.rules.v1.Turn'> & {
+  /**
+   * @generated from field: repeated flip_bo.rules.v1.Move moves = 1;
+   */
+  moves: Move[];
+};
+
+/**
+ * Describes the message flip_bo.rules.v1.Turn.
+ * Use `create(TurnSchema)` to create a new message.
+ */
+export const TurnSchema: GenMessage<Turn> =
+  /*@__PURE__*/
+  messageDesc(file_flip_bo_rules_v1_rules, 5);
 
 /**
  * Table or scratch stack; top card is the first element (Lean list head).
@@ -168,7 +186,7 @@ export type Pile = Message<'flip_bo.rules.v1.Pile'> & {
  */
 export const PileSchema: GenMessage<Pile> =
   /*@__PURE__*/
-  messageDesc(file_flip_bo_rules_v1_rules, 5);
+  messageDesc(file_flip_bo_rules_v1_rules, 6);
 
 /**
  * @generated from message flip_bo.rules.v1.PlayerPublicInfo
@@ -196,7 +214,7 @@ export type PlayerPublicInfo = Message<'flip_bo.rules.v1.PlayerPublicInfo'> & {
  */
 export const PlayerPublicInfoSchema: GenMessage<PlayerPublicInfo> =
   /*@__PURE__*/
-  messageDesc(file_flip_bo_rules_v1_rules, 6);
+  messageDesc(file_flip_bo_rules_v1_rules, 7);
 
 /**
  * @generated from message flip_bo.rules.v1.Perspective
@@ -229,7 +247,7 @@ export type Perspective = Message<'flip_bo.rules.v1.Perspective'> & {
  */
 export const PerspectiveSchema: GenMessage<Perspective> =
   /*@__PURE__*/
-  messageDesc(file_flip_bo_rules_v1_rules, 7);
+  messageDesc(file_flip_bo_rules_v1_rules, 8);
 
 /**
  * @generated from message flip_bo.rules.v1.PlayerState
@@ -257,7 +275,7 @@ export type PlayerState = Message<'flip_bo.rules.v1.PlayerState'> & {
  */
 export const PlayerStateSchema: GenMessage<PlayerState> =
   /*@__PURE__*/
-  messageDesc(file_flip_bo_rules_v1_rules, 8);
+  messageDesc(file_flip_bo_rules_v1_rules, 9);
 
 /**
  * @generated from message flip_bo.rules.v1.GameState
@@ -300,7 +318,7 @@ export type GameState = Message<'flip_bo.rules.v1.GameState'> & {
  */
 export const GameStateSchema: GenMessage<GameState> =
   /*@__PURE__*/
-  messageDesc(file_flip_bo_rules_v1_rules, 9);
+  messageDesc(file_flip_bo_rules_v1_rules, 10);
 
 /**
  * @generated from enum flip_bo.rules.v1.CardSign

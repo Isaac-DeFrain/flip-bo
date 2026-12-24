@@ -12,9 +12,9 @@ message NewGameRequest {
   uint64 seed = 1;
 }
 
-message ApplyPlayRequest {
+message ApplyTurnRequest {
   flip_bo.rules.v1.GameState state = 1;
-  flip_bo.rules.v1.Play play = 2;
+  flip_bo.rules.v1.Turn turn = 2;
 }
 
 message Request {
@@ -22,7 +22,7 @@ message Request {
     Ping ping = 1;
     GameRulesRequest game_rules = 2;
     NewGameRequest new_game = 3;
-    ApplyPlayRequest apply_play = 4;
+    ApplyTurnRequest apply_turn = 4;
   }
 }
 
@@ -36,7 +36,6 @@ message GameRulesReply {
 
 message GameStateReply {
   flip_bo.rules.v1.GameState state = 1;
-  repeated flip_bo.rules.v1.Play legal_plays = 2;
 }
 
 message Error {

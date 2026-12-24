@@ -12,7 +12,8 @@ open Wire.Format
 /-! Engine RPC wire encode/decode (`flip_bo.engine.v1`). -/
 
 abbrev WireState := Wire.Codec.WireState
-abbrev WirePlay := Wire.Codec.WirePlay
+abbrev WireMove := Wire.Codec.WireMove
+abbrev WireTurn := List WireMove
 abbrev WireCard := Wire.Codec.WireCard
 
 def encodeRules (maxCardNumber maxPiles maxHandSize numPlayers maxPlayerDeckSize : UInt32) : ByteArray :=
@@ -26,13 +27,13 @@ inductive Request where
   | ping
   | gameRules
   | newGame (seed : Nat)
-  | applyPlay (state : WireState) (play : WirePlay)
+  | applyTurn (state : WireState) (turn : WireTurn)
   | unknown
 
 inductive Response where
   | ping (message : String)
   | gameRules (rules : UInt32 × UInt32 × UInt32 × UInt32 × UInt32)
-  | gameState (state : WireState) (legalPlays : List WirePlay)
+  | gameState (state : WireState)
   | error (code message : String)
 
 def decodeNewGameSeed (bs : ByteArray) : Option Nat := do
@@ -44,17 +45,18 @@ def decodeNewGameSeed (bs : ByteArray) : Option Nat := do
     else
       pure acc
 
-def decodeApplyPlayRequest (bs : ByteArray) : Option (WireState × WirePlay) := do
-  let (state?, play?) ← foldFields bs 0 bs.size (none, none) fun (state?, play?) fieldNum wireType payload =>
-    if fieldNum == 1 && wireType == 2 then
-      pure (decodeGameStateFull payload, play?)
-    else if fieldNum == 2 && wireType == 2 then
-      pure (state?, decodePlay payload)
-    else
-      pure (state?, play?)
+def decodeApplyTurnRequest (bs : ByteArray) : Option (WireState × WireTurn) := do
+  let (state?, turn?) : Option WireState × Option WireTurn ←
+    foldFields bs 0 bs.size (none, none) fun (state?, turn?) fieldNum wireType payload =>
+      if fieldNum == 1 && wireType == 2 then
+        pure (decodeGameStateFull payload, turn?)
+      else if fieldNum == 2 && wireType == 2 then
+        pure (state?, some (decodeTurn payload))
+      else
+        pure (state?, turn?)
   let st ← state?
-  let p ← play?
-  pure (st, p)
+  let turn ← turn?
+  if turn.isEmpty then none else pure (st, turn)
 
 partial def decodeRequest (bs : ByteArray) : Request :=
   let rec loop (i : Nat) (found : Request) : Request :=
@@ -77,8 +79,8 @@ partial def decodeRequest (bs : ByteArray) : Request :=
                 | some seed => Request.newGame seed
                 | none => found
               else if fieldNum == 4 then
-                match decodeApplyPlayRequest payload with
-                | some (st, p) => Request.applyPlay st p
+                match decodeApplyTurnRequest payload with
+                | some (st, turn) => Request.applyTurn st turn
                 | none => found
               else
                 found
@@ -90,9 +92,9 @@ partial def decodeRequest (bs : ByteArray) : Request :=
           | none => found
   loop 0 Request.unknown
 
-def encodeGameStateReply (st : WireState) (legalPlays : List WirePlay) : ByteArray :=
+def encodeGameStateReply (st : WireState) : ByteArray :=
   let body :=
-    encodeSubmessage 1 (encodeGameStateFull st) ++ encodePlaysField legalPlays
+    encodeSubmessage 1 (encodeGameStateFull st)
   body
 
 def encodeResponse (resp : Response) : ByteArray :=
@@ -102,8 +104,8 @@ def encodeResponse (resp : Response) : ByteArray :=
   | .gameRules (maxCardNumber, maxPiles, maxHandSize, numPlayers, maxPlayerDeckSize) =>
     let rulesBody := encodeRules maxCardNumber maxPiles maxHandSize numPlayers maxPlayerDeckSize
     encodeSubmessage 2 (encodeSubmessage 1 rulesBody)
-  | .gameState st legalPlays =>
-    encodeSubmessage 4 (encodeGameStateReply st legalPlays)
+  | .gameState st =>
+    encodeSubmessage 4 (encodeGameStateReply st)
   | .error code msg =>
     encodeSubmessage 3 (encodeStringField 1 code ++ encodeStringField 2 msg)
 
@@ -119,11 +121,11 @@ def handleRequest (req : Request) : Response :=
         UInt32.ofNat stdRules.maxPlayerDeckSize)
   | .newGame seed =>
     let st := Game.State.beginTurn (Game.newGame stdRules seed)
-    .gameState st (Game.State.legalPlays st)
-  | .applyPlay st play =>
-    match Game.State.play st play with
-    | none => .error "illegal_play" "play is not legal in this state"
-    | some st' => .gameState st' (Game.State.legalPlays st')
+    .gameState st
+  | .applyTurn st turn =>
+    match Game.State.runTurn st turn with
+    | none => .error "illegal_turn" "turn is not legal in this state"
+    | some st' => .gameState st'
   | .unknown => .error "bad_request" "unrecognized or empty request"
 
 end FlipBo.Proto
