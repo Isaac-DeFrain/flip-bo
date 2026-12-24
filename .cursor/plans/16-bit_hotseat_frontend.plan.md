@@ -16,7 +16,7 @@ todos:
     status: completed
   - id: engine-node
     content: 'packages/engine-node: buf codegen, startEngine, callEngine, Vitest'
-    status: pending
+    status: completed
   - id: web-scaffold
     content: apps/web scaffold with CSS Modules, palette.css, self-hosted pixel font (license audit)
     status: pending
@@ -83,7 +83,7 @@ Nothing under `apps/web` yet; `packages/engine-node` has committed codegen + pro
 | 1    | `lean-newgame` | Done (`fullDeck`, `newGame`, `#guard` in `GameSequences.lean`)                              |
 | 2    | `protos-state` | Done (`rules.proto` + `engine.proto`, `buf lint`, `packages/engine-node` round-trip Vitest) |
 | 3    | `lean-wire`    | Done (Codec + Wire handlers, `flip-bo-tests`, `engine-smoke.mjs` NewGame/ApplyTurn)         |
-| 4    | `engine-node`  | Package not scaffolded                                                                      |
+| 4    | `engine-node`  | Done (`startEngine`, `callEngine`, wire smoke helpers, Vitest + `runEngineSmoke`)           |
 | 5–8  | `web-*`        | Depends on 1–4                                                                              |
 
 ## Order

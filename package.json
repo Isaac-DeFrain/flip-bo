@@ -6,7 +6,7 @@
     "engine": "lake -d lean exe flip-bo-engine -- serve",
     "test:lean": "pnpm build:lean && lake -d lean exe flip-bo-tests",
     "test:proto": "buf lint && pnpm --filter @flip-bo/engine-node test",
-    "test": "pnpm test:lean && node scripts/engine-smoke.mjs && pnpm test:proto",
+    "test": "pnpm test:lean && node --import tsx scripts/engine-smoke.mjs && pnpm test:proto",
     "fmt": "bash scripts/fmt.sh",
     "lint": "bash scripts/lint.sh",
     "install:pre-commit": "bash scripts/install-pre-commit.sh",
@@ -15,7 +15,9 @@
     "dev:all": "concurrently -k \"pnpm engine\" \"pnpm dev\""
   },
   "devDependencies": {
+    "@flip-bo/engine-node": "workspace:*",
+    "concurrently": "^10.1.0",
     "prettier": "^3.10.3",
-    "concurrently": "^10.1.0"
+    "tsx": "^4.21.0"
   }
 }
