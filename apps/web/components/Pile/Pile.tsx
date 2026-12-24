@@ -24,16 +24,31 @@ type SpendableTop = {
   onDragEnd: () => void;
 };
 
+const REVEAL_STACK_STEP_PX = 8;
+
 type PileProps = {
   cards: UiCard[];
   label?: string;
   highlighted?: boolean;
+  compact?: boolean;
+  /** Show every card face with a vertical offset (scratch piles). */
+  revealStack?: boolean;
   dropTarget?: PileDropTarget;
   spendableTop?: SpendableTop;
 };
 
-export function Pile({ cards, label, highlighted = false, dropTarget, spendableTop }: PileProps) {
+export function Pile({
+  cards,
+  label,
+  highlighted = false,
+  compact = false,
+  revealStack = false,
+  dropTarget,
+  spendableTop,
+}: PileProps) {
   const depth = cards.length;
+  const stackMinHeight =
+    revealStack && depth > 0 ? 64 + (depth - 1) * REVEAL_STACK_STEP_PX : undefined;
 
   const dropClass =
     dropTarget?.active && dropTarget.canAccept
@@ -44,11 +59,13 @@ export function Pile({ cards, label, highlighted = false, dropTarget, spendableT
 
   return (
     <div
-      className={`${styles.pile}${highlighted ? ` ${styles.highlighted}` : ''}${dropClass}`}
+      className={`${styles.pile}${compact ? ` ${styles.compact}` : ''}${highlighted ? ` ${styles.highlighted}` : ''}${dropClass}`}
       aria-label={label ?? (depth > 0 ? `Pile of ${depth} cards` : 'Empty pile')}
     >
-      {label ? <span className={styles.label}>{label}</span> : null}
-      <div className={styles.stack}>
+      <div
+        className={`${styles.stack}${revealStack ? ` ${styles.stackReveal}` : ''}`}
+        style={stackMinHeight !== undefined ? { minHeight: stackMinHeight } : undefined}
+      >
         {dropTarget?.active ? (
           <div
             className={styles.dropLayer}
@@ -65,10 +82,22 @@ export function Pile({ cards, label, highlighted = false, dropTarget, spendableT
               .map((card, reverseIndex) => {
                 const layerIndex = depth - 1 - reverseIndex;
                 const isTop = layerIndex === 0;
+                const presetLayer =
+                  !revealStack && layerIndex < 6
+                    ? (styles[`layer${layerIndex}` as keyof typeof styles] as string | undefined)
+                    : undefined;
+                const layerStyle = revealStack
+                  ? {
+                      top: layerIndex * REVEAL_STACK_STEP_PX,
+                      zIndex: depth - layerIndex,
+                    }
+                  : undefined;
+
                 return (
                   <div
                     key={`${card.sign}-${card.number}-${layerIndex}`}
-                    className={`${styles.layer} ${styles[`layer${layerIndex}`] ?? ''}${isTop ? ` ${styles.top}` : ''}`}
+                    className={`${styles.layer}${presetLayer ? ` ${presetLayer}` : ''}${isTop ? ` ${styles.top}` : ''}`}
+                    style={layerStyle}
                   >
                     {isTop && spendableTop ? (
                       <SpendableCard
@@ -80,8 +109,8 @@ export function Pile({ cards, label, highlighted = false, dropTarget, spendableT
                         onDragStart={spendableTop.onDragStart}
                         onDragEnd={spendableTop.onDragEnd}
                       />
-                    ) : isTop ? (
-                      <Card variant="face" card={card} highlighted={highlighted} />
+                    ) : isTop || revealStack ? (
+                      <Card variant="face" card={card} highlighted={isTop && highlighted} />
                     ) : (
                       <div className={styles.peek} aria-hidden="true" />
                     )}

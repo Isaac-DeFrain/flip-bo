@@ -15,6 +15,7 @@ export {
   parseErrorResponse,
   parseGameStateResponse,
   playableCardPayloads,
+  playableDiscardCardPayloads,
 } from './wire/protoBytes.js';
 export { walkFields, type WireField } from './wire/walk.js';
 export { encodeVarint, readVarint } from './wire/varint.js';

@@ -8,6 +8,7 @@ import styles from './Hand.module.css';
 type HandProps = {
   hand: UiHand;
   selectedIndex?: number;
+  overlapTight?: boolean;
   draggableCards?: boolean;
   draggingSource?: CardSpendSource | null;
   onCardDragStart?: (card: UiCard, source: CardSpendSource) => void;
@@ -17,14 +18,17 @@ type HandProps = {
 export function Hand({
   hand,
   selectedIndex,
+  overlapTight = false,
   draggableCards = false,
   draggingSource = null,
   onCardDragStart,
   onCardDragEnd,
 }: HandProps) {
+  const handClass = `${styles.hand}${overlapTight ? ` ${styles.overlapTight}` : ''}`;
+
   if (hand.kind === 'hidden') {
     return (
-      <ul className={styles.hand} aria-label={`Opponent hand, ${hand.count} cards`}>
+      <ul className={handClass} aria-label={`Opponent hand, ${hand.count} cards`}>
         {Array.from({ length: hand.count }, (_, index) => (
           <li
             key={`back-${index}`}
@@ -38,7 +42,7 @@ export function Hand({
   }
 
   return (
-    <ul className={styles.hand} aria-label="Your hand">
+    <ul className={handClass} aria-label="Your hand">
       {hand.cards.map((card: UiCard, index) => {
         const source: CardSpendSource = { kind: 'hand', index };
         const dragging =

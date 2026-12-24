@@ -4,7 +4,7 @@ import {
   encodeDiscardTurn,
   isGameStateResponse,
   parseGameStateResponse,
-  playableCardPayloads,
+  playableDiscardCardPayloads,
   currentPlayerIndex,
 } from '../wire/protoBytes.js';
 import { walkFields } from '../wire/walk.js';
@@ -29,16 +29,18 @@ export async function applyLegalDiscardTurn(
     throw new Error('GameState missing current player');
   }
 
-  const cards = playableCardPayloads(player);
+  const cards = playableDiscardCardPayloads(player);
   if (cards.length === 0) {
-    throw new Error('current player has no playable cards');
+    throw new Error('current player has no hand card to discard');
   }
 
-  for (const card of cards) {
-    const turn = encodeDiscardTurn(card);
-    const resp = await conn.callRaw(encodeApplyTurnRequest(statePayload, turn));
-    if (isGameStateResponse(resp)) {
-      return { turn, state: parseGameStateResponse(resp).state };
+  for (let scratchPile = 0; scratchPile < 4; scratchPile += 1) {
+    for (const card of cards) {
+      const turn = encodeDiscardTurn(card, scratchPile);
+      const resp = await conn.callRaw(encodeApplyTurnRequest(statePayload, turn));
+      if (isGameStateResponse(resp)) {
+        return { turn, state: parseGameStateResponse(resp).state };
+      }
     }
   }
 

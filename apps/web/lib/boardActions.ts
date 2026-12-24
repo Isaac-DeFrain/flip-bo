@@ -15,9 +15,11 @@ function rowForSeat(snapshot: BoardSnapshot, seat: number): PlayerRowState | und
   if (snapshot.bottomPlayer.seat === seat) {
     return snapshot.bottomPlayer;
   }
+
   if (snapshot.topPlayer.seat === seat) {
     return snapshot.topPlayer;
   }
+
   return undefined;
 }
 
@@ -38,6 +40,7 @@ function updateRow(
       bottomPlayer: normalizeRowScratch({ ...snapshot.bottomPlayer, ...patch }),
     };
   }
+
   return {
     ...snapshot,
     topPlayer: normalizeRowScratch({ ...snapshot.topPlayer, ...patch }),
@@ -48,78 +51,97 @@ function visibleHand(row: PlayerRowState): UiCard[] | null {
   return row.hand.kind === 'visible' ? row.hand.cards : null;
 }
 
-/** Prefer deck top over an identical card in hand (matches `Game.takePlayerCard`). */
+function removeCardFromHand(hand: UiCard[], card: UiCard): UiCard[] | null {
+  const handIndex = hand.findIndex((c) => cardsEqual(c, card));
+  if (handIndex < 0) {
+    return null;
+  }
+
+  return hand.toSpliced(handIndex, 1);
+}
+
+function popScratchTop(scratchPiles: UiCard[][], card: UiCard): UiCard[][] | null {
+  const piles = padScratchPiles(scratchPiles);
+  const pileIndex = piles.findIndex((pile) => {
+    const top = pile[0];
+    return top !== undefined && cardsEqual(top, card);
+  });
+  if (pileIndex < 0) {
+    return null;
+  }
+
+  return piles.map((pile, index) => (index === pileIndex ? pile.slice(1) : pile));
+}
+
+/** Table play spend order: deck top, hand, then first scratch top (matches `Game.takePlayerCard`). */
 export function takePlayerCard(
   hand: UiCard[],
   deck: UiCard[],
+  scratchPiles: UiCard[][],
   card: UiCard,
-): { hand: UiCard[]; deck: UiCard[] } | null {
+): { hand: UiCard[]; deck: UiCard[]; scratchPiles: UiCard[][] } | null {
   const deckTop = deck[0];
   if (deckTop && cardsEqual(deckTop, card)) {
-    return { hand, deck: deck.slice(1) };
+    return { hand, deck: deck.slice(1), scratchPiles: padScratchPiles(scratchPiles) };
   }
 
-  const handIndex = hand.findIndex((c) => cardsEqual(c, card));
-  if (handIndex >= 0) {
-    return { hand: hand.toSpliced(handIndex, 1), deck };
+  const handWithout = removeCardFromHand(hand, card);
+  if (handWithout) {
+    return { hand: handWithout, deck, scratchPiles: padScratchPiles(scratchPiles) };
+  }
+
+  const scratchWithout = popScratchTop(scratchPiles, card);
+  if (scratchWithout) {
+    return { hand, deck, scratchPiles: scratchWithout };
   }
 
   return null;
 }
 
-type SpentCard = {
-  card: UiCard;
-  hand: UiCard[];
-  playerDeck: UiCard[];
-  scratchPiles: UiCard[][];
-};
+/** Discard spend order: hand, then scratch top — never deck (`Game.takeDiscardCard`). */
+function takeDiscardCard(
+  hand: UiCard[],
+  scratchPiles: UiCard[][],
+  card: UiCard,
+): { hand: UiCard[]; scratchPiles: UiCard[][] } | null {
+  const handWithout = removeCardFromHand(hand, card);
+  if (handWithout) {
+    return { hand: handWithout, scratchPiles: padScratchPiles(scratchPiles) };
+  }
 
-function spendFromSource(row: PlayerRowState, source: CardSpendSource): SpentCard | null {
+  const scratchWithout = popScratchTop(scratchPiles, card);
+  if (scratchWithout) {
+    return { hand, scratchPiles: scratchWithout };
+  }
+
+  return null;
+}
+
+/** Push discard onto the chosen scratch pile (list head = top; matches `Game.pushScratchCard`). */
+function pushScratchDiscard(
+  scratchPiles: UiCard[][],
+  scratchIndex: number,
+  card: UiCard,
+): UiCard[][] {
+  const piles = padScratchPiles(scratchPiles);
+  return piles.map((pile, index) => (index === scratchIndex ? [card, ...pile] : pile));
+}
+
+function cardExposedBySource(row: PlayerRowState, source: CardSpendSource): UiCard | null {
   const hand = visibleHand(row);
   if (!hand) {
     return null;
   }
 
-  const scratchPiles = padScratchPiles(row.scratchPiles);
+  if (source.kind === 'deck') {
+    return row.playerDeck[0] ?? null;
+  }
 
   if (source.kind === 'scratch') {
-    const card = scratchPiles[source.pileIndex]?.[0];
-    if (!card) {
-      return null;
-    }
-    return {
-      card,
-      hand,
-      playerDeck: row.playerDeck,
-      scratchPiles: scratchPiles.map((pile, index) =>
-        index === source.pileIndex ? pile.slice(1) : pile,
-      ),
-    };
+    return padScratchPiles(row.scratchPiles)[source.pileIndex]?.[0] ?? null;
   }
 
-  if (source.kind === 'deck') {
-    const card = row.playerDeck[0];
-    if (!card) {
-      return null;
-    }
-    return {
-      card,
-      hand,
-      playerDeck: row.playerDeck.slice(1),
-      scratchPiles,
-    };
-  }
-
-  const card = hand[source.index];
-  if (!card) {
-    return null;
-  }
-  return {
-    card,
-    hand: hand.toSpliced(source.index, 1),
-    playerDeck: row.playerDeck,
-    scratchPiles,
-  };
+  return hand[source.index] ?? null;
 }
 
 function formatCard(card: UiCard): string {
@@ -171,13 +193,23 @@ export function tryPlayToPile(
     return null;
   }
 
-  const spent = spendFromSource(row, source);
-  if (!spent) {
+  const hand = visibleHand(row);
+  if (!hand) {
+    return null;
+  }
+
+  const card = cardExposedBySource(row, source);
+  if (!card) {
     return null;
   }
 
   const pile = snapshot.playedPiles[pileIndex];
-  if (!pile || !validPlayOnPile(pile, spent.card)) {
+  if (pile === undefined || !validPlayOnPile(pile, card)) {
+    return null;
+  }
+
+  const taken = takePlayerCard(hand, row.playerDeck, row.scratchPiles, card);
+  if (!taken) {
     return null;
   }
 
@@ -185,31 +217,31 @@ export function tryPlayToPile(
     snapshot.playedPiles,
     snapshot.discard,
     pileIndex,
-    spent.card,
+    card,
     DEMO_MAX_CARD_NUMBER,
   );
 
   let next = updateRow(snapshot, seat, {
-    hand: { kind: 'visible', cards: spent.hand },
-    playerDeck: spent.playerDeck,
-    scratchPiles: spent.scratchPiles,
+    hand: { kind: 'visible', cards: taken.hand },
+    playerDeck: taken.deck,
+    scratchPiles: taken.scratchPiles,
   });
   next = { ...next, playedPiles, discard };
 
-  if (spent.playerDeck.length === 0) {
+  if (taken.deck.length === 0) {
     return { ...next, dialogText: `Player ${seat} wins!` };
   }
 
-  if (spent.hand.length === 0) {
+  if (taken.hand.length === 0) {
     next = topUpHand(next, seat);
   }
 
-  const capped = spent.card.number === DEMO_MAX_CARD_NUMBER;
+  const capped = card.number === DEMO_MAX_CARD_NUMBER;
   next = {
     ...next,
     dialogText: capped
-      ? `Played ${formatCard(spent.card)} — stack completed to discard.`
-      : `Played ${formatCard(spent.card)}. Discard to scratch to end turn.`,
+      ? `Played ${formatCard(card)} — stack completed to discard.`
+      : `Played ${formatCard(card)}. Discard to scratch to end turn.`,
   };
   return next;
 }
@@ -226,42 +258,49 @@ export function tryDiscardToScratch(
 
   const seat = snapshot.currentPlayerSeat;
   const row = rowForSeat(snapshot, seat);
-  if (!row) {
+  if (!row || source.kind === 'deck') {
     return null;
   }
 
-  const spent = spendFromSource(row, source);
-  if (!spent) {
+  const hand = visibleHand(row);
+  if (!hand) {
     return null;
   }
 
-  const normalized = normalizeRowScratch({ ...row, scratchPiles: spent.scratchPiles });
+  const card = cardExposedBySource(row, source);
+  if (!card) {
+    return null;
+  }
+
+  const taken = takeDiscardCard(hand, row.scratchPiles, card);
+  if (!taken) {
+    return null;
+  }
+
   if (scratchIndex < 0 || scratchIndex >= DEMO_MAX_PILES) {
     return null;
   }
 
+  const normalized = normalizeRowScratch({ ...row, scratchPiles: taken.scratchPiles });
   let scratchSlotCount = normalized.scratchSlotCount;
   if (scratchIndex >= scratchSlotCount) {
     if (scratchIndex !== scratchSlotCount) {
       return null;
     }
+
     scratchSlotCount = scratchIndex + 1;
   }
 
-  const scratchPiles = normalized.scratchPiles.map((pile, index) =>
-    index === scratchIndex ? [spent.card, ...pile] : pile,
-  );
+  const scratchPiles = pushScratchDiscard(taken.scratchPiles, scratchIndex, card);
 
   const nextSeat = nextPlayerSeat(seat, gameSeats(snapshot));
-
   let next = updateRow(snapshot, seat, {
-    hand: { kind: 'visible', cards: spent.hand },
-    playerDeck: spent.playerDeck,
+    hand: { kind: 'visible', cards: taken.hand },
     scratchPiles,
     scratchSlotCount,
   });
 
-  if (spent.playerDeck.length === 0) {
+  if (row.playerDeck.length === 0) {
     return { ...next, dialogText: `Player ${seat} wins!` };
   }
 
@@ -270,6 +309,7 @@ export function tryDiscardToScratch(
     currentPlayerSeat: nextSeat,
     dialogText: `Player ${nextSeat}'s turn. Drag a card onto a legal pile.`,
   };
+
   return topUpHand(next, nextSeat);
 }
 
@@ -281,6 +321,7 @@ export function winnerSeat(snapshot: BoardSnapshot): number | null {
       return seat;
     }
   }
+
   return null;
 }
 

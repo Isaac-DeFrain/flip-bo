@@ -3,15 +3,17 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 8px;
+  padding: 4px 6px;
   gap: 6px;
+  overflow: visible;
 }
 
 .playerRow {
   display: grid;
-  grid-template-columns: auto 1fr auto auto;
-  gap: 8px;
+  grid-template-columns: auto max-content auto;
+  column-gap: 4px;
   align-items: end;
+  overflow: visible;
 }
 
 .playerRowActive .playerLabel {
@@ -28,12 +30,59 @@
   color: var(--color-window-highlight);
 }
 
+.playerIdentity {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 4px;
+  align-items: center;
+  width: 48px;
+}
+
 .handArea,
 .scratchArea,
 .playerDeckArea {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.rowTop .playerIdentity {
+  align-self: start;
+}
+
+.rowBottom .playerIdentity {
+  flex-direction: column-reverse;
+  align-self: end;
+}
+
+.rowBottom .playerIdentity,
+.rowBottom .handArea,
+.rowBottom .scratchArea {
+  flex-direction: column-reverse;
+}
+
+.rowBottom .scratchStacks {
+  align-items: flex-start;
+}
+
+.scratchArea {
+  flex-shrink: 0;
+}
+
+.scratchSlot {
+  flex: 0 0 48px;
+  width: 48px;
+}
+
+.scratchSlot > * {
+  min-width: 0;
+}
+
+.handArea {
+  align-items: flex-end;
+  justify-self: end;
+  overflow: visible;
 }
 
 .playerDeckStack {
@@ -74,8 +123,8 @@
 .scratchStacks {
   display: flex;
   flex-direction: row;
-  flex-wrap: wrap;
-  gap: 4px;
+  flex-wrap: nowrap;
+  gap: 2px;
   align-items: flex-end;
 }
 
@@ -131,13 +180,4 @@
   color: var(--color-badge-text);
   background-color: var(--color-badge);
   border: 2px solid var(--color-window-border);
-}
-
-.dialog {
-  margin-top: auto;
-}
-
-.dialogText {
-  font-size: 16px;
-  line-height: 1.5;
 }

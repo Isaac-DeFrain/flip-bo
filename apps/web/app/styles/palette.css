@@ -1,26 +1,53 @@
+/*
+ * --play-* tokens are the SNES board palette; they never change with theme.
+ * --color-* on :root are page chrome (body, theme toggle) and follow data-theme.
+ * The game stage re-maps --color-* from --play-* in Stage.module.css.
+ */
 :root {
+  --play-felt: #205830;
+  --play-felt-border: #1a4828;
+  --play-window: #a898f0;
+  --play-window-border: #302850;
+  --play-window-highlight: #e8e0ff;
+  --play-text: #f8f0ff;
+  --play-text-muted: #b8a8d0;
+  --play-card-face: #f0e8d8;
+  --play-card-border: #484038;
+  --play-card-back: #4868d8;
+  --play-pos: #1a7838;
+  --play-pos-glyph: #0d5028;
+  --play-neg: #b02048;
+  --play-neg-glyph: #781030;
+  --play-highlight: #f8e030;
+  --play-selected: #f8a030;
+  --play-shadow: #100818;
+  --play-badge: #302850;
+  --play-badge-text: #f8f0ff;
+
+  --stage-scale: 1;
+}
+
+:root,
+[data-theme='dark'] {
   --color-bg: #1c1028;
-  --color-felt: #205830;
-  --color-felt-border: #1a4828;
+  --color-text: #f8f0ff;
+  --color-text-muted: #b8a8d0;
   --color-window: #a898f0;
   --color-window-border: #302850;
   --color-window-highlight: #e8e0ff;
-  --color-text: #f8f0ff;
-  --color-text-muted: #b8a8d0;
-  --color-card-face: #f0e8d8;
-  --color-card-border: #484038;
-  --color-card-back: #4868d8;
-  --color-pos: #1a7838;
-  --color-pos-glyph: #0d5028;
-  --color-neg: #b02048;
-  --color-neg-glyph: #781030;
   --color-highlight: #f8e030;
-  --color-selected: #f8a030;
   --color-shadow: #100818;
-  --color-badge: #302850;
-  --color-badge-text: #f8f0ff;
+}
 
-  --stage-scale: 1;
+[data-theme='light'] {
+  --color-bg: #e6dcf0;
+  --color-text: #1c1028;
+  --color-text-muted: #584868;
+  --color-window: #8878d0;
+  --color-window-border: #504080;
+  --color-window-highlight: #2a1848;
+  --color-highlight: #c09000;
+  --color-shadow: #b8a8c8;
 }
 
 @media (min-width: 768px) {

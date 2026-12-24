@@ -16,6 +16,7 @@ export function shuffleCards(
     out[i] = out[slot]!;
     out[slot] = tmp;
   }
+
   return { cards: out, rngSeed: seed };
 }
 

@@ -76,8 +76,8 @@ export function parseErrorResponse(responsePayload: Buffer, expectedCode: string
 }
 
 /** `flip_bo.rules.v1.Turn` with a single discard move. */
-export function encodeDiscardTurn(cardPayload: Buffer): Buffer {
-  const discard = encodeLenField(1, cardPayload);
+export function encodeDiscardTurn(cardPayload: Buffer, scratchPile = 0): Buffer {
+  const discard = Buffer.concat([encodeLenField(1, cardPayload), encodeUintField(2, scratchPile)]);
   const move = encodeLenField(1, discard);
   return encodeLenField(1, move);
 }
@@ -110,13 +110,53 @@ export function isGameStateResponse(responsePayload: Buffer): boolean {
   return false;
 }
 
-/** Hand cards plus deck top, deduped (matches engine playable-card sources). */
-export function playableCardPayloads(playerStatePayload: Buffer): Buffer[] {
+/** Hand cards and scratch pile tops (legal discard sources; not deck top). */
+export function playableDiscardCardPayloads(playerStatePayload: Buffer): Buffer[] {
   const hand: Buffer[] = [];
-  const deck: Buffer[] = [];
+  const scratchTops: Buffer[] = [];
   for (const f of walkFields(playerStatePayload)) {
     if (f.fieldNum === 1 && f.wireType === 2 && f.payload) {
       hand.push(f.payload);
+    }
+    if (f.fieldNum === 2 && f.wireType === 2 && f.payload) {
+      scratchTops.push(...scratchTopsFromPilePayload(f.payload));
+    }
+  }
+
+  const seen = new Set<string>();
+  const out: Buffer[] = [];
+  for (const payload of [...hand, ...scratchTops]) {
+    const key = payload.toString('hex');
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(payload);
+    }
+  }
+
+  return out;
+}
+
+function scratchTopsFromPilePayload(pilePayload: Buffer): Buffer[] {
+  for (const f of walkFields(pilePayload)) {
+    if (f.fieldNum === 1 && f.wireType === 2 && f.payload) {
+      return [f.payload];
+    }
+  }
+
+  return [];
+}
+
+/** Hand, deck top, and scratch pile tops, deduped (matches engine table-play card sources). */
+export function playableCardPayloads(playerStatePayload: Buffer): Buffer[] {
+  const hand: Buffer[] = [];
+  const deck: Buffer[] = [];
+  const scratchTops: Buffer[] = [];
+  for (const f of walkFields(playerStatePayload)) {
+    if (f.fieldNum === 1 && f.wireType === 2 && f.payload) {
+      hand.push(f.payload);
+    }
+    if (f.fieldNum === 2 && f.wireType === 2 && f.payload) {
+      scratchTops.push(...scratchTopsFromPilePayload(f.payload));
     }
     if (f.fieldNum === 3 && f.wireType === 2 && f.payload) {
       deck.push(f.payload);
@@ -124,7 +164,7 @@ export function playableCardPayloads(playerStatePayload: Buffer): Buffer[] {
   }
   const seen = new Set<string>();
   const out: Buffer[] = [];
-  for (const payload of [...hand, ...deck.slice(0, 1)]) {
+  for (const payload of [...hand, ...deck.slice(0, 1), ...scratchTops]) {
     const key = payload.toString('hex');
     if (!seen.has(key)) {
       seen.add(key);

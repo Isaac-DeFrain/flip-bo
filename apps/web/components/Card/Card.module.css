@@ -39,13 +39,15 @@
 
 .corner {
   position: absolute;
-  top: 4px;
-  left: 4px;
+  top: 0;
+  left: 3px;
   line-height: 1;
 }
 
 .cornerNumber {
+  display: block;
   font-size: 8px;
+  transform: translateY(3px);
 }
 
 .selected {

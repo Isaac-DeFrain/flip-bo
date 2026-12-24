@@ -4,6 +4,7 @@
   display: flex;
   justify-content: center;
   flex-shrink: 0;
+  overflow: visible;
 }
 
 .scaled {
@@ -12,10 +13,30 @@
 }
 
 .stage {
+  --color-felt: var(--play-felt);
+  --color-felt-border: var(--play-felt-border);
+  --color-window: var(--play-window);
+  --color-window-border: var(--play-window-border);
+  --color-window-highlight: var(--play-window-highlight);
+  --color-text: var(--play-text);
+  --color-text-muted: var(--play-text-muted);
+  --color-card-face: var(--play-card-face);
+  --color-card-border: var(--play-card-border);
+  --color-card-back: var(--play-card-back);
+  --color-pos: var(--play-pos);
+  --color-pos-glyph: var(--play-pos-glyph);
+  --color-neg: var(--play-neg);
+  --color-neg-glyph: var(--play-neg-glyph);
+  --color-highlight: var(--play-highlight);
+  --color-selected: var(--play-selected);
+  --color-shadow: var(--play-shadow);
+  --color-badge: var(--play-badge);
+  --color-badge-text: var(--play-badge-text);
+
   position: relative;
   width: 512px;
   height: 448px;
-  overflow: hidden;
+  overflow: visible;
   background-color: var(--color-felt);
   background-image: url('/sprites/felt.png');
   background-size: 64px 64px;

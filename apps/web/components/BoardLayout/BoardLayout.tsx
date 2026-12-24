@@ -8,13 +8,12 @@ import { PassScreen } from '@/components/PassScreen/PassScreen';
 import { Pile } from '@/components/Pile/Pile';
 import { SpendableCard } from '@/components/SpendableCard/SpendableCard';
 import { WinScreen } from '@/components/WinScreen/WinScreen';
-import { Window } from '@/components/Window/Window';
 import { canInteractAsViewer, winnerSeat } from '@/lib/boardActions';
 import { cardFromDragPayload, decodeCardDrag, type CardSpendSource } from '@/lib/cardDrag';
 import { readCardDragData } from '@/lib/setCardDragData';
 import { DEMO_MAX_PILES } from '@/lib/demoRules';
 import { validPlayOnPile } from '@/lib/playRules';
-import { clampScratchSlotCount, padScratchPiles } from '@/lib/scratchPiles';
+import { clampScratchSlotCount, isScratchDiscardTarget, padScratchPiles } from '@/lib/scratchPiles';
 import type { BoardSnapshot, PilePublic, UiCard } from '@/lib/uiTypes';
 
 import styles from './BoardLayout.module.css';
@@ -41,7 +40,6 @@ function TablePile({ label, pile }: { label: string; pile: PilePublic }) {
 
   return (
     <div className={styles.hiddenStack} aria-label={`${label}, ${pile.count} cards`}>
-      <span className={styles.stackLabel}>{label}</span>
       <Card variant="back" />
       <span className={styles.stackCount}>{pile.count}</span>
     </div>
@@ -68,8 +66,7 @@ function PlayerDeckStack({
   const source: CardSpendSource = { kind: 'deck' };
 
   return (
-    <div className={styles.playerDeckArea}>
-      <span className={styles.handCaption}>deck</span>
+    <div className={styles.playerDeckArea} aria-label="Player deck">
       <div className={styles.playerDeckStack}>
         {count === 0 || !top ? (
           <div className={styles.emptyDeck} aria-label="Empty player deck" />
@@ -109,6 +106,7 @@ function PlayerRow({
   drag?: DragSession;
   scratchDrops?: {
     active: boolean;
+    canAcceptAt: (scratchIndex: number) => boolean;
     onDragOver: (scratchIndex: number) => (event: DragEvent<HTMLDivElement>) => void;
     onDragLeave: (event: DragEvent<HTMLDivElement>) => void;
     onDrop: (scratchIndex: number) => (event: DragEvent<HTMLDivElement>) => void;
@@ -116,10 +114,6 @@ function PlayerRow({
   dragOverScratchIndex?: number | null;
 }) {
   const scratchPiles = padScratchPiles(row.scratchPiles);
-  const scratchSlotCount = clampScratchSlotCount(row.scratchSlotCount, scratchPiles);
-  const showNextScratchDrop =
-    Boolean(scratchDrops?.active && isViewer && isCurrent) && scratchSlotCount < DEMO_MAX_PILES;
-  const scratchSlotsToShow = scratchSlotCount + (showNextScratchDrop ? 1 : 0);
   const hand =
     hideHands || row.hand.kind === 'hidden'
       ? {
@@ -142,56 +136,60 @@ function PlayerRow({
     <div
       className={`${styles.playerRow} ${align === 'top' ? styles.rowTop : styles.rowBottom}${isCurrent ? ` ${styles.playerRowActive}` : ''}`}
     >
-      <span className={styles.playerLabel}>P{row.seat}</span>
+      <div className={styles.playerIdentity}>
+        <span className={styles.playerLabel}>P{row.seat}</span>
+        <PlayerDeckStack deck={row.playerDeck} draggable={canSpend} drag={drag ?? idleDrag} />
+      </div>
+      <div className={styles.scratchArea} aria-label="Scratch piles">
+        <div className={styles.scratchStacks}>
+          {Array.from({ length: DEMO_MAX_PILES }, (_, scratchIndex) => {
+            const scratchTop = scratchPiles[scratchIndex]?.[0];
+            const scratchSource: CardSpendSource = { kind: 'scratch', pileIndex: scratchIndex };
+            return (
+              <div key={`scratch-${row.seat}-${scratchIndex}`} className={styles.scratchSlot}>
+                <Pile
+                  compact
+                  revealStack
+                  cards={scratchPiles[scratchIndex] ?? []}
+                  highlighted={dragOverScratchIndex === scratchIndex}
+                  dropTarget={
+                    scratchDrops && isViewer && isCurrent
+                      ? {
+                          active: scratchDrops.active,
+                          canAccept: scratchDrops.active && scratchDrops.canAcceptAt(scratchIndex),
+                          onDragOver: scratchDrops.onDragOver(scratchIndex),
+                          onDragLeave: scratchDrops.onDragLeave,
+                          onDrop: scratchDrops.onDrop(scratchIndex),
+                        }
+                      : undefined
+                  }
+                  spendableTop={
+                    canSpend && scratchTop && drag
+                      ? {
+                          card: scratchTop,
+                          source: scratchSource,
+                          draggable: true,
+                          draggingSource: drag.draggingSource,
+                          onDragStart: drag.onCardDragStart,
+                          onDragEnd: drag.onCardDragEnd,
+                        }
+                      : undefined
+                  }
+                />
+              </div>
+            );
+          })}
+        </div>
+      </div>
       <div className={styles.handArea}>
-        <span className={styles.handCaption}>hand</span>
         <Hand
           hand={hand}
+          overlapTight
           draggableCards={canSpend}
           draggingSource={canSpend ? (drag?.draggingSource ?? null) : null}
           onCardDragStart={drag?.onCardDragStart}
           onCardDragEnd={drag?.onCardDragEnd}
         />
-      </div>
-      <PlayerDeckStack deck={row.playerDeck} draggable={canSpend} drag={drag ?? idleDrag} />
-      <div className={styles.scratchArea}>
-        <span className={styles.handCaption}>scratch</span>
-        <div className={styles.scratchStacks}>
-          {Array.from({ length: scratchSlotsToShow }, (_, scratchIndex) => {
-            const scratchTop = scratchPiles[scratchIndex]?.[0];
-            const scratchSource: CardSpendSource = { kind: 'scratch', pileIndex: scratchIndex };
-            return (
-              <Pile
-                key={`scratch-${row.seat}-${scratchIndex}`}
-                cards={scratchPiles[scratchIndex] ?? []}
-                highlighted={dragOverScratchIndex === scratchIndex}
-                dropTarget={
-                  scratchDrops
-                    ? {
-                        active: scratchDrops.active,
-                        canAccept: scratchDrops.active,
-                        onDragOver: scratchDrops.onDragOver(scratchIndex),
-                        onDragLeave: scratchDrops.onDragLeave,
-                        onDrop: scratchDrops.onDrop(scratchIndex),
-                      }
-                    : undefined
-                }
-                spendableTop={
-                  canSpend && scratchTop && drag
-                    ? {
-                        card: scratchTop,
-                        source: scratchSource,
-                        draggable: true,
-                        draggingSource: drag.draggingSource,
-                        onDragStart: drag.onCardDragStart,
-                        onDragEnd: drag.onCardDragEnd,
-                      }
-                    : undefined
-                }
-              />
-            );
-          })}
-        </div>
       </div>
     </div>
   );
@@ -310,15 +308,30 @@ export function BoardLayout({
     setDragOverScratchIndex(null);
   }, []);
 
+  const viewerScratchRow = bottomIsViewer ? snapshot.bottomPlayer : snapshot.topPlayer;
+  const viewerScratchSlotCount = clampScratchSlotCount(
+    viewerScratchRow.scratchSlotCount,
+    padScratchPiles(viewerScratchRow.scratchPiles),
+  );
+
   const scratchDropsForViewer = canDrag
     ? {
         active: draggedCard !== null,
+        canAcceptAt: (scratchIndex: number) => {
+          if (!draggedCard || draggingSource?.kind === 'deck') {
+            return false;
+          }
+
+          return isScratchDiscardTarget(scratchIndex, viewerScratchSlotCount);
+        },
         onDragOver: (scratchIndex: number) => (event: DragEvent<HTMLDivElement>) => {
-          if (!draggedCard) {
+          if (!draggedCard || draggingSource?.kind === 'deck') {
             return;
           }
+
           event.preventDefault();
-          event.dataTransfer.dropEffect = 'move';
+          const accept = isScratchDiscardTarget(scratchIndex, viewerScratchSlotCount);
+          event.dataTransfer.dropEffect = accept ? 'move' : 'none';
           setDragOverScratchIndex(scratchIndex);
           setDragOverPile(null);
         },
@@ -326,7 +339,7 @@ export function BoardLayout({
         onDrop: (scratchIndex: number) => (event: DragEvent<HTMLDivElement>) => {
           setDragOverScratchIndex(null);
           const payload = parseDropPayload(event);
-          if (!payload || !onDiscardToScratch) {
+          if (!payload || !onDiscardToScratch || payload.source.kind === 'deck') {
             clearDrag();
             return;
           }
@@ -384,11 +397,6 @@ export function BoardLayout({
         dragOverScratchIndex={bottomIsViewer ? dragOverScratchIndex : null}
         hideHands={privacyScreen}
       />
-      <footer className={styles.dialog}>
-        <Window variant="dialog">
-          <p className={styles.dialogText}>&gt; {snapshot.dialogText}</p>
-        </Window>
-      </footer>
       {winner !== null && onPlayAgain ? (
         <WinScreen playerNumber={winner} onPlayAgain={onPlayAgain} />
       ) : showPassScreen && onPassContinue ? (
