@@ -10,7 +10,7 @@ todos:
     status: completed
   - id: protos-state
     content: 'Protos: rules.v1 Pile/PlayerState/GameState/Perspective fields; engine.v1 NewGame/ApplyPlay/GameStateReply; max_player_deck_size on Rules; buf lint'
-    status: pending
+    status: completed
   - id: lean-wire
     content: 'Lean Wire: nested/repeated encode+decode for GameState and Play, round-trip tests, extend engine-smoke.mjs'
     status: pending
@@ -64,7 +64,9 @@ flowchart LR
 - `Tests/GameSequences.lean` — `#guard` sequences, reshuffle, perspective, `newGame`, `legalPlays` smoke.
 - `Game.fullDeck` / `Game.newGame` / `Game.State.legalPlays` (deck via `Rules.cardDistribution`; `stdRules` in `Logic.lean`).
 
-Missing for engine RPCs: protos + wire + handlers for `NewGame` / `ApplyPlay` with `legal_plays`.
+- Protobuf: `GameState`, `Perspective`, `NewGame` / `ApplyPlay`, `GameStateReply.legal_plays`; TS codegen + Vitest in `packages/engine-node`.
+
+Missing for engine RPCs: Lean wire encode/decode + handlers for `NewGame` / `ApplyPlay` with `legal_plays`.
 
 ## Blockers to resolve first
 
@@ -76,21 +78,21 @@ Missing for engine RPCs: protos + wire + handlers for `NewGame` / `ApplyPlay` wi
 
 ## Critical path (repo state)
 
-Nothing under `apps/web` or `packages/engine-node` exists yet; protos are smoke-only (`Ping`, `GameRules`).
+Nothing under `apps/web` yet; `packages/engine-node` has committed codegen + proto Vitest (no TCP client). Protos include game RPC messages; Lean wire still smoke-only for `Ping` / `GameRules`.
 
-| Step | todo           | Gate                                                                                                               |
-| ---- | -------------- | ------------------------------------------------------------------------------------------------------------------ |
-| 1    | `lean-newgame` | Done (`fullDeck`, `newGame`, `legalPlays`, `#guard` in `GameSequences.lean`)                                       |
-| 2    | `protos-state` | No `GameState`, `NewGame`, `ApplyPlay`, `GameStateReply.legal_plays`; `rules.proto` missing `max_player_deck_size` |
-| 3    | `lean-wire`    | `Proto/Wire.lean` v0 only; no `GameState`/`Play` round-trip                                                        |
-| 4    | `engine-node`  | Package not scaffolded                                                                                             |
-| 5–8  | `web-*`        | Depends on 1–4                                                                                                     |
+| Step | todo           | Gate                                                                                        |
+| ---- | -------------- | ------------------------------------------------------------------------------------------- |
+| 1    | `lean-newgame` | Done (`fullDeck`, `newGame`, `legalPlays`, `#guard` in `GameSequences.lean`)                |
+| 2    | `protos-state` | Done (`rules.proto` + `engine.proto`, `buf lint`, `packages/engine-node` round-trip Vitest) |
+| 3    | `lean-wire`    | `Proto/Wire.lean` v0 only; no `GameState`/`Play` round-trip                                 |
+| 4    | `engine-node`  | Package not scaffolded                                                                      |
+| 5–8  | `web-*`        | Depends on 1–4                                                                              |
 
 Until **2 → 3** (protos + wire) land, the browser cannot call a stateless engine with `legal_plays`.
 
 ## Order
 
 1. ~~Lean `fullDeck` + `newGame` + `legalPlays` + tests.~~
-2. Protos + buf lint + Lean wire encode/decode + `engine-smoke.mjs` game cases.
+2. ~~Protos + buf lint + TS round-trip tests.~~ Lean wire encode/decode + `engine-smoke.mjs` game cases.
 3. `packages/engine-node` + Vitest against a real engine.
 4. `apps/web` scaffold → components → store/viewModel/Actions → verification.

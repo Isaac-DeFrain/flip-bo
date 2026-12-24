@@ -7,6 +7,7 @@ message Rules {
   uint32 max_piles = 2;
   uint32 max_hand_size = 3;
   uint32 num_players = 4;
+  uint32 max_player_deck_size = 5;
 }
 
 enum CardSign {
@@ -34,4 +35,37 @@ message Play {
     Discard discard = 1;
     PlayCard play_card = 2;
   }
+}
+
+// Table or scratch stack; top card is the first element (Lean list head).
+message Pile {
+  repeated Card cards = 1;
+}
+
+message PlayerPublicInfo {
+  optional Card deck_top = 1;
+  uint32 deck_card_count = 2;
+  repeated Pile scratch_piles = 3;
+}
+
+message Perspective {
+  repeated Card my_hand = 1;
+  repeated PlayerPublicInfo by_player = 2;
+  repeated Pile played_piles = 3;
+  uint32 current_player = 4;
+}
+
+message PlayerState {
+  repeated Card hand = 1;
+  repeated Pile scratch_piles = 2;
+  repeated Card player_deck = 3;
+}
+
+message GameState {
+  repeated Pile played_piles = 1;
+  repeated Card draw_pile = 2;
+  repeated Card discard_pile = 3;
+  repeated PlayerState players = 4;
+  uint32 current_player = 5;
+  uint64 rng_state = 6;
 }

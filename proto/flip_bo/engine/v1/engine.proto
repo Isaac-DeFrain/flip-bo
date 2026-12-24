@@ -8,10 +8,21 @@ message Ping {}
 
 message GameRulesRequest {}
 
+message NewGameRequest {
+  uint64 seed = 1;
+}
+
+message ApplyPlayRequest {
+  flip_bo.rules.v1.GameState state = 1;
+  flip_bo.rules.v1.Play play = 2;
+}
+
 message Request {
   oneof payload {
     Ping ping = 1;
     GameRulesRequest game_rules = 2;
+    NewGameRequest new_game = 3;
+    ApplyPlayRequest apply_play = 4;
   }
 }
 
@@ -21,6 +32,11 @@ message PingReply {
 
 message GameRulesReply {
   flip_bo.rules.v1.Rules rules = 1;
+}
+
+message GameStateReply {
+  flip_bo.rules.v1.GameState state = 1;
+  repeated flip_bo.rules.v1.Play legal_plays = 2;
 }
 
 message Error {
@@ -33,5 +49,6 @@ message Response {
     PingReply ping = 1;
     GameRulesReply game_rules = 2;
     Error error = 3;
+    GameStateReply game_state = 4;
   }
 }

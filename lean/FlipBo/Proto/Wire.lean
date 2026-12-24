@@ -48,15 +48,16 @@ inductive Request where
 
 inductive Response where
   | ping (message : String)
-  | gameRules (rules : UInt32 × UInt32 × UInt32 × UInt32)
+  | gameRules (rules : UInt32 × UInt32 × UInt32 × UInt32 × UInt32)
   | error (code message : String)
   deriving Repr
 
-def encodeRules (maxCardNumber maxPiles maxHandSize numPlayers : UInt32) : ByteArray :=
+def encodeRules (maxCardNumber maxPiles maxHandSize numPlayers maxPlayerDeckSize : UInt32) : ByteArray :=
   encodeUInt32Field 1 maxCardNumber ++
     encodeUInt32Field 2 maxPiles ++
     encodeUInt32Field 3 maxHandSize ++
-    encodeUInt32Field 4 numPlayers
+    encodeUInt32Field 4 numPlayers ++
+    encodeUInt32Field 5 maxPlayerDeckSize
 
 partial def decodeRequest (bs : ByteArray) : Request :=
   let rec loop (i : Nat) (found : Request) : Request :=
@@ -87,8 +88,8 @@ def encodeResponse (resp : Response) : ByteArray :=
   | .ping msg =>
     let body := encodeStringField 1 msg
     encodeSubmessage 1 body
-  | .gameRules (maxCardNumber, maxPiles, maxHandSize, numPlayers) =>
-    let rulesBody := encodeRules maxCardNumber maxPiles maxHandSize numPlayers
+  | .gameRules (maxCardNumber, maxPiles, maxHandSize, numPlayers, maxPlayerDeckSize) =>
+    let rulesBody := encodeRules maxCardNumber maxPiles maxHandSize numPlayers maxPlayerDeckSize
     let body := encodeSubmessage 1 rulesBody
     encodeSubmessage 2 body
   | .error code msg =>
@@ -103,7 +104,8 @@ def handleRequest (req : Request) : Response :=
       (UInt32.ofNat stdRules.maxCardNumber,
         UInt32.ofNat stdRules.maxPiles,
         UInt32.ofNat stdRules.maxHandSize,
-        UInt32.ofNat stdRules.numPlayers)
+        UInt32.ofNat stdRules.numPlayers,
+        UInt32.ofNat stdRules.maxPlayerDeckSize)
   | .unknown => .error "bad_request" "unrecognized or empty request"
 
 end FlipBo.Proto

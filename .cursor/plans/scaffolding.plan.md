@@ -84,7 +84,7 @@ Malformed length (zero, over 1 MiB, or truncated): close the connection. Undecod
 Smoke behavior:
 
 - `Ping` → pong string
-- `GameRules` → `stdRules`: `max_card_number` **12**, `max_piles` **4**, `max_hand_size` **5**, `num_players` **2**
+- `GameRules` → `stdRules`: `max_card_number` **12**, `max_piles` **4**, `max_hand_size` **5**, `num_players` **2**, `max_player_deck_size` **25**
 
 ### Game RPCs (planned, required by the frontend)
 
@@ -324,16 +324,17 @@ Frontend:
 - [x] `proto/` rules + engine RPCs + buf config
 - [x] Lean tests (`flip-bo-tests`) + `scripts/engine-smoke.mjs`
 - [x] `scripts/` fmt, lint, pre-commit
-- [ ] TS codegen (needs `packages/engine-node`)
-- [ ] `packages/engine-node` client + tests
+- [x] TS codegen (`packages/engine-node/src/gen/`, `buf generate`)
+- [ ] `packages/engine-node` TCP client (`startEngine`, `callEngine`) + engine Vitest
 - [ ] `apps/web` + engine-smoke route
 - [x] Lean `fullDeck` / `newGame` / `legalPlays` (`Rules.cardDistribution`; `stdRules` in `Logic.lean`)
-- [ ] `rules.v1` `GameState` + `engine.v1` `NewGame` / `ApplyPlay` RPCs, Lean wire decode + round-trip tests
+- [x] `rules.v1` `GameState` + `engine.v1` `NewGame` / `ApplyPlay` RPCs; `packages/engine-node` Vitest round-trips
+- [ ] Lean wire decode + round-trip tests for `GameState` / `Play`
 - [ ] Frontend: palette, pixel font, `Window`, `Card` (legibility rules), `Pile`, `Hand`
 - [ ] Frontend: game store, view model, Server Actions, hotseat pass screen
 - [ ] Frontend: keyboard cursor controls + reduced-motion
 - [ ] README
-- [ ] Extend `checks.lean-ts` to assert `rules.proto` exists
+- [x] Extend `checks.lean-ts` to assert `GameState` / `GameStateReply` in protos
 
 ---
 

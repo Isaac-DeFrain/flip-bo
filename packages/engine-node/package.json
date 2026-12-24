@@ -1,0 +1,18 @@
+{
+  "name": "@flip-bo/engine-node",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "cd ../.. && PATH=\"$(pwd)/packages/engine-node/node_modules/.bin:$PATH\" buf generate",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "^2.17.0"
+  },
+  "devDependencies": {
+    "@bufbuild/protoc-gen-es": "^2.17.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}
