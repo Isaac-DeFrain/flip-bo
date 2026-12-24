@@ -1,8 +1,9 @@
-import FlipBo.Logic
+import FlipBo.Game
+import FlipBo.Rules
 
 namespace FlipBo.Proto
 
-open FlipBo
+open Game Rules
 
 /-! Minimal protobuf wire helpers for smoke RPCs (proto3). -/
 
@@ -99,9 +100,9 @@ def handleRequest (req : Request) : Response :=
   | .ping => .ping "pong"
   | .gameRules =>
     .gameRules
-      (UInt32.ofNat maxCardNumber,
-        UInt32.ofNat maxPiles,
-        UInt32.ofNat maxHandSize,
+      (UInt32.ofNat stdRules.maxCardNumber,
+        UInt32.ofNat stdRules.maxPiles,
+        UInt32.ofNat stdRules.maxHandSize,
         UInt32.ofNat stdRules.numPlayers)
   | .unknown => .error "bad_request" "unrecognized or empty request"
 

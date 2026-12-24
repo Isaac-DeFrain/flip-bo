@@ -18,17 +18,84 @@ inductive Play (rules : Rules) where
   | playCard (pile : PileNumber rules) (card : Card rules)
 deriving Repr, DecidableEq
 
-structure State (rules : Rules) (numPlayers : Nat) where
+/-! Authoritative `State` holds secrets (`drawPile`, full `playerHand` for every seat, hidden
+    `playerDeck` tails). Use `Perspective` for what a seated player may see.
+
+    **Draw / discard:** `topUpHand` draws only from `drawPile`. When `drawPile` is empty, the
+    `discardPile` is shuffled once and becomes the new `drawPile`; only then do discards re-enter play.
+    `drawPile` cards are invisible until they arrive in the viewer's `myHand`.
+
+    **Visibility (`Perspective`):** the viewer sees all of their own hand; for every seat, the deck
+    top, total deck count, and full scratch piles; plus table piles. No other hands, no draw pile.
+
+    **Play:** hand or top of `playerDeck` (list head); win when `playerDeck` is empty. -/
+structure State (ρ : Type u) [Rng ρ] (rules : Rules) where
   playedCards : Vector (List (Card rules)) rules.maxPiles
-  remainingDeck : List (Card rules)
-  playerHand : Player numPlayers → List (Card rules)
-  playerScratchPiles : Player numPlayers → Vector (List (Card rules)) rules.maxPiles
+  /-- Face-down shared draw pile (not included in `Perspective`). -/
+  drawPile : List (Card rules)
+  playerHand : Player rules.numPlayers → List (Card rules)
+  /-- Per-player queue to empty; top = list head; only the top may be played. -/
+  playerDeck : Player rules.numPlayers → List (Card rules)
+  playerScratchPiles : Player rules.numPlayers → Vector (List (Card rules)) rules.maxPiles
   discardPile : List (Card rules)
-  currentPlayer : Player numPlayers
-  rng : Rng
+  currentPlayer : Player rules.numPlayers
+  rng : ρ
 
 def pileTop {rules} (pile : List (Card rules)) : Option (Card rules) :=
-  pile.getLast?
+  pile.head?
+
+def playerDeckTop {rules} (deck : List (Card rules)) : Option (Card rules) :=
+  pileTop deck
+
+/-- Information every player may see about one seat. -/
+structure PlayerPublicInfo (rules : Rules) where
+  deckTop : Option (Card rules)
+  deckCardCount : Nat
+  scratchPiles : Vector (List (Card rules)) rules.maxPiles
+
+/-- What one seated player is allowed to see (no `drawPile` / other hands). -/
+structure Perspective (rules : Rules) where
+  myHand : List (Card rules)
+  publicByPlayer : Player rules.numPlayers → PlayerPublicInfo rules
+  playedCards : Vector (List (Card rules)) rules.maxPiles
+  currentPlayer : Player rules.numPlayers
+
+/-- Viewer-only slice (same fields as one seat's public info plus private hand). -/
+structure PlayerView (rules : Rules) where
+  myHand : List (Card rules)
+  deckTop : Option (Card rules)
+  deckCardCount : Nat
+  scratchPiles : Vector (List (Card rules)) rules.maxPiles
+
+namespace State
+
+def playerPublicInfo {rules ρ} [Rng ρ] (st : Game.State ρ rules)
+    (player : Player rules.numPlayers) : PlayerPublicInfo rules :=
+  let deck := st.playerDeck player
+  { deckTop := playerDeckTop deck
+    deckCardCount := deck.length
+    scratchPiles := st.playerScratchPiles player }
+
+def perspective {rules ρ} [Rng ρ] (st : Game.State ρ rules)
+    (viewer : Player rules.numPlayers) : Perspective rules :=
+  { myHand := st.playerHand viewer
+    publicByPlayer := (playerPublicInfo st ·)
+    playedCards := st.playedCards
+    currentPlayer := st.currentPlayer }
+
+def playerView {rules ρ} [Rng ρ] (st : Game.State ρ rules) (viewer : Player rules.numPlayers) :
+    PlayerView rules :=
+  let pub := playerPublicInfo st viewer
+  { myHand := st.playerHand viewer
+    deckTop := pub.deckTop
+    deckCardCount := pub.deckCardCount
+    scratchPiles := pub.scratchPiles }
+
+def hasWon {rules ρ} [Rng ρ] (st : Game.State ρ rules) (player : Player rules.numPlayers) :
+    Bool :=
+  (st.playerDeck player).isEmpty
+
+end State
 
 def validPlayOnPile {rules} (pile : List (Card rules)) (card : Card rules) : Bool :=
   match pileTop pile with
@@ -43,6 +110,35 @@ def handContains {rules} (hand : List (Card rules)) (card : Card rules) : Bool :
 def removeCardFromHand {rules} (hand : List (Card rules)) (card : Card rules) : Option (List (Card rules)) := do
   let i ← hand.findIdx? (· == card)
   return hand.eraseIdx i
+
+def playerCanUseCard {rules} (hand deck : List (Card rules)) (card : Card rules) : Bool :=
+  handContains hand card ||
+    (playerDeckTop deck |>.map (· == card) |>.getD false)
+
+def insertUniqueCard {rules} (xs : List (Card rules)) (c : Card rules) : List (Card rules) :=
+  if xs.any (· == c) then xs else c :: xs
+
+/-- Distinct cards the current player may spend (hand cards plus deck top when present). -/
+def playableCards {rules} (hand deck : List (Card rules)) : List (Card rules) :=
+  let fromHand := hand.foldl insertUniqueCard []
+  match playerDeckTop deck with
+  | some top => insertUniqueCard fromHand top
+  | none => fromHand
+
+/-- Prefer the deck top when the same card appears in both hand and deck. -/
+def takePlayerCard {rules} (hand deck : List (Card rules)) (card : Card rules) :
+    Option (List (Card rules) × List (Card rules)) :=
+  match playerDeckTop deck with
+  | some top =>
+    if top == card then some (hand, deck.tail)
+    else
+      match removeCardFromHand hand card with
+      | some hand' => some (hand', deck)
+      | none => none
+  | none =>
+    match removeCardFromHand hand card with
+    | some hand' => some (hand', deck)
+    | none => none
 
 def firstPile (rules : Rules) : Fin rules.maxPiles :=
   ⟨0, rules.maxPiles_pos⟩
@@ -63,7 +159,7 @@ def tablePile {rules} (stacks : Vector (List (Card rules)) rules.maxPiles) (pile
 
 def pushTableCard {rules} (stacks : Vector (List (Card rules)) rules.maxPiles) (pile : Fin rules.maxPiles)
     (card : Card rules) : Vector (List (Card rules)) rules.maxPiles :=
-  stacks.set pile (stacks.get pile ++ [card])
+  stacks.set pile (card :: stacks.get pile)
 
 def afterTablePlay {rules} (stacks : Vector (List (Card rules)) rules.maxPiles)
     (globalDiscard : List (Card rules)) (pile : Fin rules.maxPiles) (card : Card rules) :
@@ -83,7 +179,7 @@ def listInsertAt {rules} (xs : List (Card rules)) (idx : Nat) (c : Card rules) :
   | _, 0 => c :: xs
   | x :: xs', n + 1 => x :: listInsertAt xs' n c
 
-def shuffleCards {rules} (cards : List (Card rules)) (rng : Rng) : List (Card rules) × Rng :=
+def shuffleCards {rules ρ} [Rng ρ] (cards : List (Card rules)) (rng : ρ) : List (Card rules) × ρ :=
   cards.foldl (fun acc c =>
     let (deck, rng) := acc
     let (slot, rng') :=
@@ -93,13 +189,70 @@ def shuffleCards {rules} (cards : List (Card rules)) (rng : Rng) : List (Card ru
         (n, rng'')
     (listInsertAt deck slot c, rng')) ([], rng)
 
-partial def drawToMaxHand {rules} (hand deck discard : List (Card rules)) (rng : Rng) :
-    List (Card rules) × List (Card rules) × List (Card rules) × Rng :=
-  if hand.length >= rules.maxHandSize then
-    (hand, deck, discard, rng)
+/-- One `Pos` and one `Neg` card for each value `1 … maxCardNumber`. -/
+def uniqueCards (rules : Rules) : List (Card rules) :=
+  (List.finRange rules.maxCardNumber).flatMap fun number =>
+    let count := rules.cardDistribution number.val
+    List.replicate count [{ sign := .Pos, number := number }, { sign := .Neg, number := number }] |>.flatten
+
+/-- Full shuffled stock: enough repeats of `uniqueCards` to deal every player a hand and deck. Remaining
+    cards stay in the draw pile after `newGame`. -/
+def fullDeck (rules : Rules) : List (Card rules) :=
+  let unique := uniqueCards rules
+  let dealTotal := rules.numPlayers * (rules.maxHandSize + rules.maxPlayerDeckSize)
+  let uniqueCount := unique.length
+  let repeats :=
+    if uniqueCount == 0 then 0
+    else (dealTotal + uniqueCount - 1) / uniqueCount
+  let reps := max repeats 1
+  List.replicate reps unique |>.flatten
+
+def dealFrom {rules} (count : Nat) (cards : List (Card rules)) : List (Card rules) × List (Card rules) :=
+  if count == 0 then ([], cards)
   else
-    match deck with
-    | c :: deck' => drawToMaxHand (c :: hand) deck' discard rng
+    match cards with
+    | [] => ([], [])
+    | c :: rest =>
+      let (dealt, remaining) := dealFrom (count - 1) rest
+      (c :: dealt, remaining)
+
+def dealOpening {rules} (cards : List (Card rules)) :
+    (Player rules.numPlayers → List (Card rules)) × (Player rules.numPlayers → List (Card rules)) × List (Card rules) :=
+  (List.finRange rules.numPlayers).foldl
+    (fun (hands, decks, pile) player =>
+      let (hand', pile') := dealFrom rules.maxHandSize pile
+      let (deck', pile'') := dealFrom rules.maxPlayerDeckSize pile'
+      (fun p => if p == player then hand' else hands p,
+        fun p => if p == player then deck' else decks p,
+        pile''))
+    (fun _ => [], fun _ => [], cards)
+
+/-- Shuffle `fullDeck`, deal hands and player decks, leave the rest on `drawPile`. Table piles, discard,
+    and scratch piles start empty; `currentPlayer` is player `0`. -/
+def newGame {ρ} [Rng ρ] (rules : Rules) (seed : Nat) :
+    Game.State ρ rules :=
+  let rng := Rng.ofSeed seed
+  let (shuffled, rng') := shuffleCards (fullDeck rules) rng
+  let (playerHand, playerDeck, drawPile) := dealOpening shuffled
+  { playedCards := emptyPiles rules
+    drawPile
+    playerHand
+    playerDeck
+    playerScratchPiles := fun _ => emptyPiles rules
+    discardPile := []
+    currentPlayer := ⟨0, rules.numPlayers_pos⟩
+    rng := rng'
+  }
+
+/-- Refill `hand` to `rules.maxHandSize` from `drawPile`. If `drawPile` is empty, shuffle `discard`
+    into a new `drawPile` (clearing `discard`) and continue; otherwise stop with cards still in `discard`. -/
+partial def drawToMaxHand {rules ρ} [Rng ρ] (hand draw discard : List (Card rules)) (rng : ρ) :
+    List (Card rules) × List (Card rules) × List (Card rules) × ρ :=
+  if hand.length >= rules.maxHandSize then
+    (hand, draw, discard, rng)
+  else
+    match draw with
+    | c :: rest => drawToMaxHand (c :: hand) rest discard rng
     | [] =>
       match discard with
       | [] => (hand, [], [], rng)
@@ -107,58 +260,76 @@ partial def drawToMaxHand {rules} (hand deck discard : List (Card rules)) (rng :
         let (shuffled, rng') := shuffleCards discard rng
         drawToMaxHand hand shuffled [] rng'
 
-def State.topUpHand {rules numPlayers} (st : State rules numPlayers) (player : Player numPlayers) :
-    State rules numPlayers :=
+namespace State
+
+def topUpHand {rules ρ} [Rng ρ] (st : Game.State ρ rules) (player : Player rules.numPlayers) :
+    Game.State ρ rules :=
   let (hand', deck', discard', rng') :=
-    drawToMaxHand (st.playerHand player) st.remainingDeck st.discardPile st.rng
+    drawToMaxHand (st.playerHand player) st.drawPile st.discardPile st.rng
   { st with
     playerHand := fun pl => if pl == player then hand' else st.playerHand pl
-    remainingDeck := deck'
+    drawPile := deck'
     discardPile := discard'
     rng := rng'
   }
 
-def State.beginTurn {rules numPlayers} (st : State rules numPlayers) : State rules numPlayers :=
+def beginTurn {rules ρ} [Rng ρ] (st : Game.State ρ rules) :
+    Game.State ρ rules :=
   st.topUpHand st.currentPlayer
 
-def State.legalPlay {rules numPlayers} (st : State rules numPlayers) (p : Play rules) : Bool :=
+def legalPlay {rules ρ} [Rng ρ] (st : Game.State ρ rules) (p : Play rules) : Bool :=
+  let hand := st.playerHand st.currentPlayer
+  let deck := st.playerDeck st.currentPlayer
   match p with
   | .discard card =>
-    handContains (st.playerHand st.currentPlayer) card
+    playerCanUseCard hand deck card
   | .playCard pile card =>
-    handContains (st.playerHand st.currentPlayer) card &&
-      validPlayOnPile (tablePile st.playedCards pile) card
+    playerCanUseCard hand deck card && validPlayOnPile (tablePile st.playedCards pile) card
 
-def State.play {rules numPlayers} (st : State rules numPlayers) (p : Play rules)
-    (hplayers : 0 < numPlayers) : Option (State rules numPlayers) :=
+def legalPlays {rules ρ} [Rng ρ] (st : Game.State ρ rules) : List (Play rules) :=
+  let hand := st.playerHand st.currentPlayer
+  let deck := st.playerDeck st.currentPlayer
+  let cards := playableCards hand deck
+  let piles := List.finRange rules.maxPiles
+  let candidates :=
+    cards.flatMap fun card =>
+      Play.discard card ::
+        piles.map fun pile => Play.playCard pile card
+  candidates.filter (st.legalPlay ·)
+
+def play {rules ρ} [Rng ρ] (st : Game.State ρ rules) (p : Play rules) : Option (Game.State ρ rules) :=
   if !st.legalPlay p then none
   else
     match p with
     | .discard card => do
-      let hand' ← removeCardFromHand (st.playerHand st.currentPlayer) card
+      let (hand', deck') ←
+        takePlayerCard (st.playerHand st.currentPlayer) (st.playerDeck st.currentPlayer) card
       let scratch := st.playerScratchPiles st.currentPlayer
       let scratch' := setScratchPile scratch (scratchPile scratch ++ [card])
-      let next := nextPlayer st.currentPlayer hplayers
-      let afterDiscard : State rules numPlayers := {
+      let next := nextPlayer st.currentPlayer rules.numPlayers_pos
+      let cur := st.currentPlayer
+      let afterDiscard : Game.State ρ rules := {
         playedCards := st.playedCards
-        remainingDeck := st.remainingDeck
-        playerHand := fun pl =>
-          if pl == st.currentPlayer then hand' else st.playerHand pl
+        drawPile := st.drawPile
+        playerHand := fun pl => if pl == cur then hand' else st.playerHand pl
+        playerDeck := fun pl => if pl == cur then deck' else st.playerDeck pl
         playerScratchPiles := fun pl =>
-          if pl == st.currentPlayer then scratch' else st.playerScratchPiles pl
+          if pl == cur then scratch' else st.playerScratchPiles pl
         discardPile := st.discardPile
         currentPlayer := next
         rng := st.rng
       }
       some (State.beginTurn afterDiscard)
     | .playCard pile card => do
-      let hand' ← removeCardFromHand (st.playerHand st.currentPlayer) card
+      let (hand', deck') ←
+        takePlayerCard (st.playerHand st.currentPlayer) (st.playerDeck st.currentPlayer) card
       let (played', discard') := afterTablePlay st.playedCards st.discardPile pile card
-      let afterPlay : State rules numPlayers := {
+      let cur := st.currentPlayer
+      let afterPlay : Game.State ρ rules := {
         playedCards := played'
-        remainingDeck := st.remainingDeck
-        playerHand := fun pl =>
-          if pl == st.currentPlayer then hand' else st.playerHand pl
+        drawPile := st.drawPile
+        playerHand := fun pl => if pl == cur then hand' else st.playerHand pl
+        playerDeck := fun pl => if pl == cur then deck' else st.playerDeck pl
         playerScratchPiles := st.playerScratchPiles
         discardPile := discard'
         currentPlayer := st.currentPlayer
@@ -166,38 +337,40 @@ def State.play {rules numPlayers} (st : State rules numPlayers) (p : Play rules)
       }
       some (if hand'.isEmpty then State.beginTurn afterPlay else afterPlay)
 
-structure LegalStep (rules : Rules) (numPlayers : Nat) (stBefore : State rules numPlayers) where
+end State
+
+structure LegalStep {ρ} [Rng ρ] (rules : Rules) (stBefore : Game.State ρ rules) where
   move : Play rules
-  stAfter : State rules numPlayers
-  hn : 0 < numPlayers
+  stAfter : Game.State ρ rules
+  hn : 0 < rules.numPlayers
   legal : stBefore.legalPlay move = true
-  applied : State.play stBefore move hn = some stAfter
+  applied : State.play stBefore move = some stAfter
 
-inductive LegalTrace (rules : Rules) (numPlayers : Nat) : State rules numPlayers → Type
-  | stop (st₀ : State rules numPlayers) : LegalTrace rules numPlayers st₀
-  | step {st} (s : LegalStep rules numPlayers st) (rest : LegalTrace rules numPlayers s.stAfter) :
-      LegalTrace rules numPlayers st
+inductive LegalTrace {ρ} [Rng ρ] (rules : Rules) : Game.State ρ rules → Type
+  | stop (st₀ : Game.State ρ rules) : LegalTrace rules st₀
+  | step {st} (s : LegalStep rules st) (rest : LegalTrace rules s.stAfter) :
+      LegalTrace rules st
 
-def LegalTrace.plays {rules numPlayers st} : LegalTrace rules numPlayers st → List (Play rules)
+def LegalTrace.plays {rules ρ} [Rng ρ] {st : Game.State ρ rules} :
+    LegalTrace rules st → List (Play rules)
   | .stop _ => []
   | .step s rest => s.move :: plays rest
 
-def LegalTrace.finalState {rules numPlayers st} : LegalTrace rules numPlayers st → State rules numPlayers
+def LegalTrace.finalState {rules ρ} [Rng ρ] {st : Game.State ρ rules} :
+    LegalTrace rules st → Game.State ρ rules
   | .stop st' => st'
   | .step _ rest => finalState rest
 
-partial def State.runPlays {rules numPlayers} (st : State rules numPlayers) (hn : 0 < numPlayers)
-    (moves : List (Play rules)) : Option (State rules numPlayers) :=
+partial def State.runPlays {rules ρ} [Rng ρ] (st : Game.State ρ rules) (moves : List (Play rules)) : Option (Game.State ρ rules) :=
   match moves with
   | [] => some st
   | p :: rest =>
     if !st.legalPlay p then none
-    else match st.play p hn with
+    else match st.play p with
       | none => none
-      | some st' => st'.runPlays hn rest
+      | some st' => st'.runPlays rest
 
-def State.isLegalPlaySeq {rules numPlayers} (st : State rules numPlayers) (hn : 0 < numPlayers)
-    (moves : List (Play rules)) : Bool :=
-  (st.runPlays hn moves).isSome
+def State.isLegalPlaySeq {rules ρ} [Rng ρ] (st : Game.State ρ rules) (moves : List (Play rules)) : Bool :=
+  (st.runPlays moves).isSome
 
 end Game

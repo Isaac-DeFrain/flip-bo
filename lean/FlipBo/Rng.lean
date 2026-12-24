@@ -1,21 +1,34 @@
-/-! # Seeded RNG (pure LCG; advances on each draw / shuffle). -/
+/-! # Seeded RNG -/
 
-structure Rng where
+class Rng (ρ : Type u) where
+  ofSeed : Nat → ρ
+  step : ρ → ρ
+  nextNat : ρ → (bound : Nat) → 0 < bound → Nat × ρ
+
+/-- pure linear congruential generator -/
+structure Lcg where
+  seed : Nat
   state : UInt64
-  deriving Repr, BEq
+deriving Repr, BEq
 
-namespace Rng
+namespace Lcg
 
-def ofSeed (seed : Nat) : Rng :=
+def ofSeed (seed : Nat) : Lcg :=
   let s := UInt64.ofNat seed
-  { state := if s == 0 then 1 else s }
+  { seed, state := if s == 0 then 1 else s }
 
-def step (rng : Rng) : Rng :=
-  { state := rng.state * 6364136223846793005 + 1442695040888963407 }
+def step (rng : Lcg) : Lcg :=
+  { seed := rng.seed
+    state := rng.state * 6364136223846793005 + 1442695040888963407 }
 
-/-- Uniform value in `0 … bound - 1` (requires `0 < bound`). -/
-def nextNat (rng : Rng) (bound : Nat) (_hb : 0 < bound) : Nat × Rng :=
+/-- Uniform value in `0 … bound - 1` (requires `0 < bound`) -/
+def nextNat (rng : Lcg) (bound : Nat) (_ : 0 < bound) : Nat × Lcg :=
   let rng' := rng.step
   (rng'.state.toNat % bound, rng')
 
-end Rng
+instance : Rng Lcg where
+  ofSeed := ofSeed
+  step := step
+  nextNat := nextNat
+
+end Lcg

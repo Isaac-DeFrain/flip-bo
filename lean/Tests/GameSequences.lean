@@ -1,8 +1,8 @@
 import FlipBo.Card
-import FlipBo.Logic
+import FlipBo.Game
+import FlipBo.Rules
 import FlipBo.Rng
 
-open FlipBo
 open Card
 open Game
 open Rng
@@ -13,27 +13,40 @@ namespace GameSequenceTests
 def testRules : Rules :=
   { maxPiles := 2
     maxHandSize := 5
+    maxPlayerDeckSize := 5
     maxCardNumber := 2
     numPlayers := 1
+    cardDistribution := fun _ => 1
     maxPiles_pos := by decide
     maxCardNumber_pos := by decide
+    maxPlayerDeckSize_pos := by decide
     numPlayers_pos := by decide
+    cardDistribution_pos := fun _ => by decide
   }
 
 abbrev Card := _root_.Card testRules
 abbrev Player := Game.Player testRules.numPlayers
 abbrev Play := Game.Play testRules
-abbrev State := Game.State testRules 1
+abbrev State := Game.State Lcg testRules
 abbrev PileNumber := Game.PileNumber testRules
 
 def validPlayOnPile (pile : List Card) (card : Card) : Bool :=
-  Game.validPlayOnPile (rules := testRules) pile card
+  Game.validPlayOnPile pile card
 
 def legalPlay (st : State) (p : Play) : Bool :=
-  Game.State.legalPlay (rules := testRules) (numPlayers := testRules.numPlayers) st p
+  Game.State.legalPlay st p
+
+def legalPlays (st : State) : List Play :=
+  Game.State.legalPlays st
 
 def isLegalPlaySeq (st : State) (moves : List Play) : Bool :=
-  Game.State.isLegalPlaySeq (rules := testRules) (numPlayers := testRules.numPlayers) st testRules.numPlayers_pos moves
+  Game.State.isLegalPlaySeq st moves
+
+def runPlays (st : State) (moves : List Play) : Option State :=
+  Game.State.runPlays st moves
+
+def tablePile (st : State) (pile : PileNumber) : List Card :=
+  Game.tablePile st.playedCards pile
 
 def card₁ (sign : Sign) : Card :=
   { sign, number := ⟨0, by decide⟩ }
@@ -46,10 +59,11 @@ def pile₁ : PileNumber := ⟨1, by decide⟩
 
 def player₀ : Player := ⟨0, testRules.numPlayers_pos⟩
 
-def mkState (hand deck : List Card) (rng : Rng) : State :=
+def mkState (hand remaining playerDeck : List Card) (rng : Lcg) : State :=
   { playedCards := Game.emptyPiles testRules
-    remainingDeck := deck
+    drawPile := remaining
     playerHand := fun _ => hand
+    playerDeck := fun _ => playerDeck
     playerScratchPiles := fun _ => Game.emptyPiles testRules
     discardPile := []
     currentPlayer := player₀
@@ -64,7 +78,12 @@ example : validPlayOnPile [card₁ .Pos] (card₂ .Pos) = true := rfl
 example : validPlayOnPile [card₁ .Pos] (card₂ .Neg) = false := rfl
 
 def st₀ : State :=
-  mkState [card₁ .Pos, card₁ .Neg] fillerDeck (Rng.ofSeed 7)
+  mkState [card₁ .Pos, card₁ .Neg] fillerDeck [] (Lcg.ofSeed 7)
+
+#guard legalPlays st₀ |>.all (legalPlay st₀ ·)
+#guard (legalPlays st₀).contains (.playCard pile₀ (card₁ .Pos))
+#guard (legalPlays st₀).contains (.discard (card₁ .Neg))
+#guard !(legalPlays st₀).contains (.playCard pile₀ (card₂ .Pos))
 
 def validMoves : List Play :=
   [.playCard pile₀ (card₁ .Pos), .discard (card₁ .Neg)]
@@ -76,10 +95,87 @@ def invalidCard : List Play :=
   [.playCard pile₀ (card₁ .Pos), .playCard pile₁ (card₁ .Pos)]
 
 def stMax : State :=
-  mkState [card₁ .Pos, card₂ .Pos, card₁ .Neg] fillerDeck (Rng.ofSeed 9)
+  mkState [card₁ .Pos, card₂ .Pos, card₁ .Neg] fillerDeck [] (Lcg.ofSeed 9)
+
+/-- Player deck top `Pos`, hidden `Neg` below (`pileTop` = head); only top is playable without the hand. -/
+def stDeckTopOnly : State :=
+  mkState [] fillerDeck [card₁ .Pos, card₁ .Neg] (Lcg.ofSeed 1)
+
+#guard (legalPlays stDeckTopOnly).contains (.playCard pile₀ (card₁ .Pos))
+#guard !(legalPlays stDeckTopOnly).contains (.playCard pile₀ (card₁ .Neg))
 
 def maxThenDiscard : List Play :=
   [.playCard pile₀ (card₁ .Pos), .playCard pile₀ (card₂ .Pos), .discard (card₁ .Neg)]
+
+def capPlayMoves : List Play :=
+  [.playCard pile₀ (card₁ .Pos), .playCard pile₀ (card₂ .Pos)]
+
+def pilesAtCap : Vector (List Card) testRules.maxPiles :=
+  Game.emptyPiles testRules |>.set pile₀ [card₁ .Pos]
+
+def afterCapPlayPos :=
+  Game.afterTablePlay pilesAtCap [] pile₀ (card₂ .Pos)
+
+def pilesAtCapNeg : Vector (List Card) testRules.maxPiles :=
+  Game.emptyPiles testRules |>.set pile₀ [card₁ .Neg]
+
+def afterCapPlayNeg :=
+  Game.afterTablePlay pilesAtCapNeg [] pile₀ (card₂ .Neg)
+
+#guard Game.tablePile (rules := testRules) afterCapPlayPos.1 pile₀ == []
+#guard afterCapPlayPos.2 == [card₂ .Pos, card₁ .Pos]
+#guard Game.tablePile (rules := testRules) afterCapPlayNeg.1 pile₀ == []
+#guard afterCapPlayNeg.2 == [card₂ .Neg, card₁ .Neg]
+
+#guard match runPlays stMax capPlayMoves with
+  | some st =>
+    tablePile st pile₀ == [] &&
+      st.discardPile == [card₂ .Pos, card₁ .Pos]
+  | none => false
+
+#guard match Game.takePlayerCard (rules := testRules) [card₁ .Pos] [card₁ .Pos, card₁ .Neg] (card₁ .Pos) with
+  | some (hand, deck) => hand == [card₁ .Pos] && deck == [card₁ .Neg]
+  | none => false
+
+def stReshuffleDiscard : State :=
+  { playedCards := Game.emptyPiles testRules
+    drawPile := []
+    playerHand := fun _ => []
+    playerDeck := fun _ => []
+    playerScratchPiles := fun _ => Game.emptyPiles testRules
+    discardPile := [card₁ .Pos, card₁ .Neg, card₂ .Pos]
+    currentPlayer := player₀
+    rng := Lcg.ofSeed 99 }
+
+def afterReshuffleTopUp :=
+  Game.State.topUpHand stReshuffleDiscard player₀
+
+#guard afterReshuffleTopUp.discardPile == []
+#guard afterReshuffleTopUp.drawPile == []
+#guard (afterReshuffleTopUp.playerHand player₀).length == 3
+
+def stPerspective : State :=
+  mkState [card₁ .Pos, card₁ .Neg] fillerDeck [card₁ .Pos, card₁ .Neg] (Lcg.ofSeed 3)
+
+def pers₀ := Game.State.perspective stPerspective player₀
+
+#guard pers₀.myHand == [card₁ .Pos, card₁ .Neg]
+#guard (pers₀.publicByPlayer player₀).deckCardCount == 2
+#guard (pers₀.publicByPlayer player₀).deckTop == some (card₁ .Pos)
+
+def countCards (st : State) : Nat :=
+  st.drawPile.length + st.discardPile.length +
+    (List.finRange testRules.numPlayers).foldl (fun n p =>
+      n + (st.playerHand p).length + (st.playerDeck p).length) 0
+
+def newSt : State := Game.newGame testRules 42
+
+#guard newSt.discardPile == []
+#guard newSt.drawPile.length == 2
+#guard (newSt.playerHand player₀).length == testRules.maxHandSize
+#guard (newSt.playerDeck player₀).length == testRules.maxPlayerDeckSize
+#guard countCards newSt == (Game.fullDeck testRules).length
+#guard (newSt.playerScratchPiles player₀).get pile₀ == []
 
 def runIO : IO Unit := do
   let tests : List (String × Bool) := [
@@ -88,11 +184,14 @@ def runIO : IO Unit := do
     ("card not in hand", !isLegalPlaySeq st₀ invalidCard),
     ("max card then discard", isLegalPlaySeq stMax maxThenDiscard),
     ("legalPlay rejects bad open", !legalPlay st₀ (.playCard pile₀ (card₂ .Pos))),
+    ("player deck top playable", legalPlay stDeckTopOnly (.playCard pile₀ (card₁ .Pos))),
+    ("hidden player deck card rejected", !legalPlay stDeckTopOnly (.playCard pile₀ (card₁ .Neg))),
   ]
+
   let (successes, failures) := tests.partition (·.2)
   IO.println s!"--- Game sequence tests ---"
-  successes.forM fun (name, _) => IO.println s!"PASS: {name}"
-  failures.forM fun (name, _) => IO.eprintln s!"FAIL: {name}"
+  successes.forM fun (name, _) => IO.println s!"[PASS] {name}"
+  failures.forM fun (name, _) => IO.eprintln s!"[FAIL] {name}"
 
   unless failures.isEmpty do
     throw (IO.userError s!"{failures.length} game sequence test(s) failed")
