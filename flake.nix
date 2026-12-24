@@ -32,6 +32,9 @@
             buf
             shellcheck
             shfmt
+            (writeShellScriptBin "dev" ''
+              exec pnpm dev
+            '')
           ];
         };
 
