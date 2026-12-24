@@ -13,7 +13,7 @@ import { cardFromDragPayload, decodeCardDrag, type CardSpendSource } from '@/lib
 import { readCardDragData } from '@/lib/setCardDragData';
 import { DEMO_MAX_PILES } from '@/lib/demoRules';
 import { validPlayOnPile } from '@/lib/playRules';
-import { clampScratchSlotCount, isScratchDiscardTarget, padScratchPiles } from '@/lib/scratchPiles';
+import { isScratchDiscardTarget, padScratchPiles } from '@/lib/scratchPiles';
 import type { BoardSnapshot, PilePublic, UiCard } from '@/lib/uiTypes';
 
 import styles from './BoardLayout.module.css';
@@ -279,12 +279,6 @@ export function BoardLayout({
     [clearDrag, onPlayToPile, parseDropPayload, snapshot.playedPiles],
   );
 
-  const viewerScratchRow = bottomIsViewer ? snapshot.bottomPlayer : snapshot.topPlayer;
-  const viewerScratchSlotCount = clampScratchSlotCount(
-    viewerScratchRow.scratchSlotCount,
-    padScratchPiles(viewerScratchRow.scratchPiles),
-  );
-
   const scratchDropsForViewer = canDrag
     ? {
         active: draggedCard !== null,
@@ -293,7 +287,7 @@ export function BoardLayout({
             return false;
           }
 
-          return isScratchDiscardTarget(scratchIndex, viewerScratchSlotCount);
+          return isScratchDiscardTarget(scratchIndex);
         },
         onDragOver: (scratchIndex: number) => (event: DragEvent<HTMLDivElement>) => {
           if (!draggedCard || draggingSource?.kind === 'deck') {
@@ -301,7 +295,7 @@ export function BoardLayout({
           }
 
           event.preventDefault();
-          const accept = isScratchDiscardTarget(scratchIndex, viewerScratchSlotCount);
+          const accept = isScratchDiscardTarget(scratchIndex);
           event.dataTransfer.dropEffect = accept ? 'move' : 'none';
         },
         onDrop: (scratchIndex: number) => (event: DragEvent<HTMLDivElement>) => {

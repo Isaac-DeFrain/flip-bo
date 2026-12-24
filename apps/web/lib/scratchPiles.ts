@@ -17,10 +17,6 @@ export function clampScratchSlotCount(slotCount: number, piles: UiCard[][]): num
 }
 
 /** Whether a discard may land on this pile index (matches `tryDiscardToScratch`). */
-export function isScratchDiscardTarget(scratchIndex: number, scratchSlotCount: number): boolean {
-  if (scratchIndex < 0 || scratchIndex >= DEMO_MAX_PILES) {
-    return false;
-  }
-
-  return scratchIndex <= scratchSlotCount;
+export function isScratchDiscardTarget(scratchIndex: number): boolean {
+  return scratchIndex >= 0 && scratchIndex < DEMO_MAX_PILES;
 }

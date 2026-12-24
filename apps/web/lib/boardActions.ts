@@ -281,17 +281,8 @@ export function tryDiscardToScratch(
     return null;
   }
 
-  const normalized = normalizeRowScratch({ ...row, scratchPiles: taken.scratchPiles });
-  let scratchSlotCount = normalized.scratchSlotCount;
-  if (scratchIndex >= scratchSlotCount) {
-    if (scratchIndex !== scratchSlotCount) {
-      return null;
-    }
-
-    scratchSlotCount = scratchIndex + 1;
-  }
-
   const scratchPiles = pushScratchDiscard(taken.scratchPiles, scratchIndex, card);
+  const scratchSlotCount = clampScratchSlotCount(row.scratchSlotCount, scratchPiles);
 
   const nextSeat = nextPlayerSeat(seat, gameSeats(snapshot));
   let next = updateRow(snapshot, seat, {
