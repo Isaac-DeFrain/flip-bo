@@ -173,10 +173,10 @@ Handlers stay thin wrappers over pure `FlipBo.Logic` / `Game` functions.
 
 **Needed for the frontend:**
 
-- `Game.fullDeck rules` + `Game.newGame rules numPlayers seed`: build and shuffle the deck, deal each hand to `maxHandSize`, then `beginTurn`. Deck composition (copies per sign and number) is **undecided**; settle it in Lean first.
+- `Game.fullDeck rules` + `Game.newGame rules seed`: shuffle, deal hands and player decks; RPC layer may call `beginTurn` after deal. Deck composition via `Rules.cardDistribution` (`stdRules`: `numPlayers * 2` per value).
 - `Game.State.legalPlays st : List (Play rules)`: enumerate the hand against every pile plus discard, filtered by `legalPlay`.
 - `Proto/Wire.lean`: nested/repeated message encode **and decode** (`GameState`, `Play`), plus a round-trip `#guard` test in `Tests/`.
-- `Game.State.hasWon`: empty `playerDeck`. Draw: `topUpHand` uses `drawPile` only; when empty, `discardPile` shuffles into `drawPile` and discard clears. Visibility: `State.perspective viewer` (no draw pile; viewer's full hand; every seat's deck top + deck count + scratch piles + table). `newGame` still TODO.
+- `Game.State.hasWon`: empty `playerDeck`. Draw: `topUpHand` uses `drawPile` only; when empty, `discardPile` shuffles into `drawPile` and discard clears. Visibility: `State.perspective viewer` (no draw pile; viewer's full hand; every seat's deck top + deck count + scratch piles + table).
 
 ---
 
@@ -327,7 +327,7 @@ Frontend:
 - [ ] TS codegen (needs `packages/engine-node`)
 - [ ] `packages/engine-node` client + tests
 - [ ] `apps/web` + engine-smoke route
-- [ ] Lean `fullDeck` / `newGame` / `legalPlays` (decide deck composition)
+- [x] Lean `fullDeck` / `newGame` / `legalPlays` (`Rules.cardDistribution`; `stdRules` in `Logic.lean`)
 - [ ] `rules.v1` `GameState` + `engine.v1` `NewGame` / `ApplyPlay` RPCs, Lean wire decode + round-trip tests
 - [ ] Frontend: palette, pixel font, `Window`, `Card` (legibility rules), `Pile`, `Hand`
 - [ ] Frontend: game store, view model, Server Actions, hotseat pass screen

@@ -6,8 +6,8 @@ todos:
     content: 'Lean core rules (done): play/discard, drawPile + discard reshuffle, hasWon, perspective, GameSequences #guard'
     status: completed
   - id: lean-newgame
-    content: 'Lean: fullDeck, newGame (shuffle + deal playerDeck/hands + beginTurn), State.legalPlays, with #guard tests'
-    status: pending
+    content: 'Lean: fullDeck, newGame (shuffle + deal playerDeck/hands), State.legalPlays, with #guard tests'
+    status: completed
   - id: protos-state
     content: 'Protos: rules.v1 Pile/PlayerState/GameState/Perspective fields; engine.v1 NewGame/ApplyPlay/GameStateReply; max_player_deck_size on Rules; buf lint'
     status: pending
@@ -61,15 +61,16 @@ flowchart LR
 - `topUpHand`: draws from `drawPile` only; when `drawPile` is empty, shuffles `discardPile` into `drawPile` and clears discard.
 - `State.hasWon` (empty `playerDeck`).
 - `State.perspective` / `PlayerPublicInfo` / `PlayerView`.
-- `Tests/GameSequences.lean` — `#guard` sequences, reshuffle, perspective smoke.
+- `Tests/GameSequences.lean` — `#guard` sequences, reshuffle, perspective, `newGame`, `legalPlays` smoke.
+- `Game.fullDeck` / `Game.newGame` / `Game.State.legalPlays` (deck via `Rules.cardDistribution`; `stdRules` in `Logic.lean`).
 
-Missing for engine RPCs: `fullDeck`, `newGame`, `legalPlays`.
+Missing for engine RPCs: protos + wire + handlers for `NewGame` / `ApplyPlay` with `legal_plays`.
 
 ## Blockers to resolve first
 
 | Blocker                                                           | Status                                                                                      |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| **Deck composition** (copies per sign/number for `Game.fullDeck`) | **Open** — decide before implementing `newGame`.                                            |
+| **Deck composition** (copies per sign/number for `Game.fullDeck`) | **Resolved** — `cardDistribution` on `Rules`; `stdRules` uses `numPlayers * 2` per value.   |
 | **Win / game-over**                                               | `hasWon` exists in Lean; game-over **screen** can ship in v1 or later — not a Lean blocker. |
 | **Game RPC stack**                                                | **Not started** — blocks all UI work (see critical path below).                             |
 
@@ -79,17 +80,17 @@ Nothing under `apps/web` or `packages/engine-node` exists yet; protos are smoke-
 
 | Step | todo           | Gate                                                                                                               |
 | ---- | -------------- | ------------------------------------------------------------------------------------------------------------------ |
-| 1    | `lean-newgame` | No `fullDeck` / `newGame` / `legalPlays`                                                                           |
+| 1    | `lean-newgame` | Done (`fullDeck`, `newGame`, `legalPlays`, `#guard` in `GameSequences.lean`)                                       |
 | 2    | `protos-state` | No `GameState`, `NewGame`, `ApplyPlay`, `GameStateReply.legal_plays`; `rules.proto` missing `max_player_deck_size` |
 | 3    | `lean-wire`    | `Proto/Wire.lean` v0 only; no `GameState`/`Play` round-trip                                                        |
 | 4    | `engine-node`  | Package not scaffolded                                                                                             |
 | 5–8  | `web-*`        | Depends on 1–4                                                                                                     |
 
-Until **1 → 3** (and protos in **2**) land, the browser cannot call a stateless engine with `legal_plays`.
+Until **2 → 3** (protos + wire) land, the browser cannot call a stateless engine with `legal_plays`.
 
 ## Order
 
-1. Decide deck composition → Lean `fullDeck` + `newGame` + `legalPlays` + tests.
+1. ~~Lean `fullDeck` + `newGame` + `legalPlays` + tests.~~
 2. Protos + buf lint + Lean wire encode/decode + `engine-smoke.mjs` game cases.
 3. `packages/engine-node` + Vitest against a real engine.
 4. `apps/web` scaffold → components → store/viewModel/Actions → verification.
