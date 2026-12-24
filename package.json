@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build:lean": "lake -d lean build",
-    "engine": "lake -d lean exe flip-bo-engine -- serve",
+    "engine": "lake -d lean exe flip-bo-engine serve",
     "test:lean": "pnpm build:lean && lake -d lean exe flip-bo-tests",
     "test:proto": "buf lint && pnpm --filter @flip-bo/engine-node test",
     "test": "pnpm test:lean && node --import tsx scripts/engine-smoke.mjs && pnpm test:proto",

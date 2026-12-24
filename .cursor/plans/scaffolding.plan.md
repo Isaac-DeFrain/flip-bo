@@ -346,7 +346,7 @@ Frontend:
 nix develop -c lake -d lean build
 nix develop -c lake -d lean exe flip-bo-tests
 nix develop -c node scripts/engine-smoke.mjs  # Ping, GameRules, bad_request on one connection
-nix develop -c lake -d lean exe flip-bo-engine -- serve
+nix develop -c lake -d lean exe flip-bo-engine serve
 # stderr prints ENGINE_PORT=<n> — connect with TCP client or wait for engine-node
 nix flake check
 nix develop -c pnpm test   # lean build + tests + engine smoke
