@@ -1,18 +1,26 @@
 .board {
+  --board-edge-padding: 6px;
+  --board-identity-col: 48px;
+  /* 4 scratch slots × 48px + 3 gaps × 2px (matches DEMO_MAX_PILES) */
+  --board-scratch-col: 198px;
+
   position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 4px 6px;
-  gap: 6px;
+  min-height: 0;
+  padding: var(--board-edge-padding);
+  justify-content: space-between;
   overflow: visible;
 }
 
 .playerRow {
-  display: grid;
-  grid-template-columns: auto max-content auto;
-  column-gap: 4px;
-  align-items: end;
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  width: 100%;
   overflow: visible;
 }
 
@@ -21,7 +29,7 @@
 }
 
 .rowTop {
-  align-items: start;
+  align-items: flex-start;
 }
 
 .playerLabel {
@@ -33,10 +41,10 @@
 .playerIdentity {
   display: flex;
   flex-direction: column;
-  flex-shrink: 0;
+  flex: 0 0 var(--board-identity-col);
   gap: 4px;
   align-items: center;
-  width: 48px;
+  width: var(--board-identity-col);
 }
 
 .handArea,
@@ -62,12 +70,10 @@
   flex-direction: column-reverse;
 }
 
-.rowBottom .scratchStacks {
-  align-items: flex-start;
-}
-
 .scratchArea {
-  flex-shrink: 0;
+  flex: 0 0 var(--board-scratch-col);
+  width: var(--board-scratch-col);
+  min-width: 0;
 }
 
 .scratchSlot {
@@ -80,8 +86,8 @@
 }
 
 .handArea {
+  flex: 0 0 auto;
   align-items: flex-end;
-  justify-self: end;
   overflow: visible;
 }
 
@@ -125,28 +131,36 @@
   flex-direction: row;
   flex-wrap: nowrap;
   gap: 2px;
-  align-items: flex-end;
+  align-items: flex-start;
+  width: 100%;
 }
 
 .table {
-  flex: 1;
+  position: relative;
+  flex: 0 0 auto;
+  min-height: 0;
   display: flex;
   flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 0;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  padding: 0;
+  overflow: visible;
 }
 
 .playedPiles {
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
   align-items: flex-end;
+  align-content: flex-end;
 }
 
 .deckArea {
+  position: absolute;
+  right: 0;
+  bottom: 0;
   display: flex;
   flex-direction: row;
   gap: 12px;

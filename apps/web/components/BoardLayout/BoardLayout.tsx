@@ -151,7 +151,12 @@ function PlayerRow({
                   dropTarget={
                     scratchDrops && isViewer && isCurrent
                       ? {
-                          active: scratchDrops.active,
+                          active:
+                            scratchDrops.active &&
+                            !(
+                              drag?.draggingSource?.kind === 'scratch' &&
+                              drag.draggingSource.pileIndex === scratchIndex
+                            ),
                           canAccept: scratchDrops.active && scratchDrops.canAcceptAt(scratchIndex),
                           onDragOver: scratchDrops.onDragOver(scratchIndex),
                           onDrop: scratchDrops.onDrop(scratchIndex),

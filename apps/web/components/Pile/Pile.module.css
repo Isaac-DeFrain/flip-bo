@@ -9,6 +9,7 @@
 
 .compact {
   min-width: 48px;
+  max-width: 48px;
 }
 
 .label {
@@ -26,6 +27,7 @@
 
 .stackReveal {
   width: 48px;
+  align-self: flex-start;
 }
 
 .dropLayer {

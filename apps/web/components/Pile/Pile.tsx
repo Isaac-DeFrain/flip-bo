@@ -80,8 +80,8 @@ export function Pile({
                     : undefined;
                 const layerStyle = revealStack
                   ? {
-                      top: (depth - 1 - layerIndex) * REVEAL_STACK_STEP_PX,
-                      zIndex: depth - layerIndex,
+                      top: layerIndex * REVEAL_STACK_STEP_PX,
+                      zIndex: isTop ? 20 : depth - layerIndex,
                     }
                   : undefined;
 

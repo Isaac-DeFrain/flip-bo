@@ -50,13 +50,14 @@
   --color-shadow: #b8a8c8;
 }
 
-@media (min-width: 768px) {
+/* Integer scale steps; require height so the scaled stage fits the viewport (448px × scale + page padding). */
+@media (min-width: 768px) and (min-height: 920px) {
   :root {
     --stage-scale: 2;
   }
 }
 
-@media (min-width: 1152px) {
+@media (min-width: 1152px) and (min-height: 1368px) {
   :root {
     --stage-scale: 3;
   }
