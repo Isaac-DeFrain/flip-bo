@@ -152,7 +152,7 @@ def takePlayerCard {rules} (hand deck : List (Card rules)) (card : Card rules) :
     | some hand' => some (hand', deck)
     | none => none
 
-def firstPile (rules : Rules) : Fin rules.maxPiles :=
+def firstPile (rules : Rules) : PileNumber rules :=
   ⟨0, rules.maxPiles_pos⟩
 
 def emptyPiles (rules : Rules) : Vector (List (Card rules)) rules.maxPiles :=
@@ -165,16 +165,16 @@ def setScratchPile {rules} (stacks : Vector (List (Card rules)) rules.maxPiles) 
     Vector (List (Card rules)) rules.maxPiles :=
   stacks.set (firstPile rules) cards
 
-def tablePile {rules} (stacks : Vector (List (Card rules)) rules.maxPiles) (pile : Fin rules.maxPiles) :
+def tablePile {rules} (stacks : Vector (List (Card rules)) rules.maxPiles) (pile : PileNumber rules) :
     List (Card rules) :=
   stacks.get pile
 
-def pushTableCard {rules} (stacks : Vector (List (Card rules)) rules.maxPiles) (pile : Fin rules.maxPiles)
+def pushTableCard {rules} (stacks : Vector (List (Card rules)) rules.maxPiles) (pile : PileNumber rules)
     (card : Card rules) : Vector (List (Card rules)) rules.maxPiles :=
   stacks.set pile (card :: stacks.get pile)
 
 def afterTablePlay {rules} (stacks : Vector (List (Card rules)) rules.maxPiles)
-    (globalDiscard : List (Card rules)) (pile : Fin rules.maxPiles) (card : Card rules) :
+    (globalDiscard : List (Card rules)) (pile : PileNumber rules) (card : Card rules) :
     Vector (List (Card rules)) rules.maxPiles × List (Card rules) :=
   let stacks' := pushTableCard stacks pile card
   if card.natNumber == rules.maxCardNumber then
