@@ -299,8 +299,8 @@ Frontend:
 
 - **README.md** — env vars (`FLIP_BO_ENGINE`, `FLIP_BO_ENGINE_ADDR`), daemon model, `pnpm test`, `pnpm dev:all`, server-only engine, future player WebSockets.
 - **`.gitignore`** — `node_modules`, `.next`, `lean/.lake`, Vitest cache.
-- **Git hooks** — `pnpm install:pre-commit` sets `core.hooksPath` to `scripts/` so Git runs `scripts/pre-commit` directly. The hook runs **lint** (`prettier --check`, `shfmt`, `shellcheck`), **`nix flake check`**, and **`pnpm test`** (no auto-`fmt` in the hook).
-- **Formatting** — `pnpm fmt` (Prettier + shfmt); run before commit if lint fails.
+- **Git hooks** — `pnpm install:pre-commit` sets `core.hooksPath` to `scripts/` so Git runs `scripts/pre-commit` directly. The hook runs **`pnpm lint:check`** (`prettier --check`, `shfmt`, `shellcheck`), **`nix flake check`**, and **`pnpm test`**.
+- **Formatting / lint** — `pnpm lint` (or `pnpm fmt`) writes Prettier + shfmt fixes; `pnpm lint:check` fails if anything would change.
 
 ---
 

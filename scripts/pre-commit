@@ -13,10 +13,12 @@ run() {
 }
 
 echo "=== lint ==="
-run pnpm lint
-
-echo "=== check ==="
-run pnpm check
+lint_status=0
+run pnpm lint:check || lint_status=$?
+if ((lint_status != 0)); then
+  run pnpm lint
+  exit "$lint_status"
+fi
 
 echo "=== test ==="
 run pnpm test
