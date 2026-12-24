@@ -1,0 +1,36 @@
+:root {
+  --color-bg: #1c1028;
+  --color-felt: #205830;
+  --color-felt-border: #1a4828;
+  --color-window: #a898f0;
+  --color-window-border: #302850;
+  --color-window-highlight: #e8e0ff;
+  --color-text: #f8f0ff;
+  --color-text-muted: #b8a8d0;
+  --color-card-face: #f0e8d8;
+  --color-card-border: #484038;
+  --color-card-back: #4868d8;
+  --color-pos: #1a7838;
+  --color-pos-glyph: #0d5028;
+  --color-neg: #b02048;
+  --color-neg-glyph: #781030;
+  --color-highlight: #f8e030;
+  --color-selected: #f8a030;
+  --color-shadow: #100818;
+  --color-badge: #302850;
+  --color-badge-text: #f8f0ff;
+
+  --stage-scale: 1;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --stage-scale: 2;
+  }
+}
+
+@media (min-width: 1152px) {
+  :root {
+    --stage-scale: 3;
+  }
+}

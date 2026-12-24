@@ -1,0 +1,53 @@
+.hand {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 0;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.slot {
+  transform-origin: bottom center;
+}
+
+.slotDefault {
+  transform: rotate(0deg);
+}
+
+.slot0 {
+  transform: rotate(-10deg);
+}
+
+.slot1 {
+  transform: rotate(-5deg);
+}
+
+.slot2 {
+  transform: rotate(0deg);
+}
+
+.slot3 {
+  transform: rotate(5deg);
+}
+
+.slot4 {
+  transform: rotate(10deg);
+}
+
+.slot5 {
+  transform: rotate(12deg);
+}
+
+.slot6 {
+  transform: rotate(14deg);
+}
+
+.slot + .slot {
+  margin-left: -8px;
+}
+
+.slotSelected {
+  z-index: 5;
+}

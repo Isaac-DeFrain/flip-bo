@@ -1,0 +1,46 @@
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background-color: color-mix(in srgb, var(--color-shadow) 75%, transparent);
+}
+
+.message {
+  margin-bottom: 12px;
+  font-size: 16px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.hint {
+  margin-bottom: 16px;
+  font-size: 16px;
+  line-height: 1.6;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.startButton {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--color-text);
+  cursor: pointer;
+  background-color: var(--color-window-border);
+  border: 3px solid var(--color-highlight);
+}
+
+.startButton:hover {
+  background-color: var(--color-badge);
+}
+
+.startButton:focus-visible {
+  outline: 3px solid var(--color-highlight);
+  outline-offset: 2px;
+}

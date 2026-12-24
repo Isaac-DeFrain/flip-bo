@@ -1,0 +1,102 @@
+.board {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 8px;
+  gap: 6px;
+}
+
+.playerRow {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.rowTop {
+  align-items: start;
+}
+
+.playerLabel {
+  font-size: 16px;
+  line-height: 1;
+  color: var(--color-window-highlight);
+}
+
+.handArea,
+.scratchArea {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.handCaption {
+  font-size: 8px;
+  line-height: 1;
+  color: var(--color-text-muted);
+  text-transform: lowercase;
+}
+
+.table {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.playedPiles {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.deckArea {
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.hiddenStack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.stackLabel {
+  font-size: 8px;
+  line-height: 1.2;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+}
+
+.stackCount {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  min-width: 18px;
+  padding: 2px 4px;
+  font-size: 8px;
+  line-height: 1;
+  text-align: center;
+  color: var(--color-badge-text);
+  background-color: var(--color-badge);
+  border: 2px solid var(--color-window-border);
+}
+
+.dialog {
+  margin-top: auto;
+}
+
+.dialogText {
+  font-size: 16px;
+  line-height: 1.5;
+}

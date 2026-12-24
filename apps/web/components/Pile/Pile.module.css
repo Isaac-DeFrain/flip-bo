@@ -1,0 +1,95 @@
+.pile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 52px;
+}
+
+.label {
+  font-size: 8px;
+  line-height: 1.2;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+}
+
+.stack {
+  position: relative;
+  width: 48px;
+  min-height: 64px;
+}
+
+.emptySlot {
+  width: 48px;
+  height: 64px;
+  border: 2px dashed var(--color-text-muted);
+  opacity: 0.5;
+}
+
+.layer {
+  position: absolute;
+  left: 0;
+  width: 48px;
+}
+
+.top {
+  z-index: 10;
+}
+
+.layer0 {
+  top: 0;
+}
+
+.layer1 {
+  top: 4px;
+  z-index: 1;
+}
+
+.layer2 {
+  top: 8px;
+  z-index: 2;
+}
+
+.layer3 {
+  top: 12px;
+  z-index: 3;
+}
+
+.layer4 {
+  top: 16px;
+  z-index: 4;
+}
+
+.layer5 {
+  top: 20px;
+  z-index: 5;
+}
+
+.peek {
+  width: 48px;
+  height: 8px;
+  margin-top: 56px;
+  background-color: var(--color-card-border);
+  border: 2px solid var(--color-card-border);
+  border-top: none;
+}
+
+.badge {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  min-width: 18px;
+  padding: 2px 4px;
+  font-size: 8px;
+  line-height: 1;
+  text-align: center;
+  color: var(--color-badge-text);
+  background-color: var(--color-badge);
+  border: 2px solid var(--color-window-border);
+}
+
+.highlighted .top {
+  filter: drop-shadow(0 0 2px var(--color-highlight));
+}
