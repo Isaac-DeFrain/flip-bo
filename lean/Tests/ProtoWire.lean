@@ -23,7 +23,7 @@ def card₁ : WireCard :=
   { sign := .Pos, number := ⟨0, by decide⟩ }
 
 def sampleDiscard : WireMove :=
-  .discard card₁
+  .discard ⟨0, stdRules.maxPiles_pos⟩ card₁
 
 def samplePlayCard : WireMove :=
   .playCard ⟨0, stdRules.maxPiles_pos⟩ card₁

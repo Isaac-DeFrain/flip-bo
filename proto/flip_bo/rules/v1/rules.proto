@@ -23,6 +23,7 @@ message Card {
 
 message Discard {
   Card card = 1;
+  uint32 scratch_pile = 2;
 }
 
 message PlayCard {

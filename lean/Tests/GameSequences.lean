@@ -83,11 +83,11 @@ def st₀ : State :=
 
 #guard legalMoves st₀ |>.all (legalMove st₀ ·)
 #guard (legalMoves st₀).contains (.playCard pile₀ (card₁ .Pos))
-#guard (legalMoves st₀).contains (.discard (card₁ .Neg))
+#guard (legalMoves st₀).contains (.discard pile₀ (card₁ .Neg))
 #guard !(legalMoves st₀).contains (.playCard pile₀ (card₂ .Pos))
 
 def validTurn : Turn :=
-  [.playCard pile₀ (card₁ .Pos), .discard (card₁ .Neg)]
+  [.playCard pile₀ (card₁ .Pos), .discard pile₀ (card₁ .Neg)]
 
 def invalidOpen : Turn :=
   [.playCard pile₀ (card₂ .Pos)]
@@ -104,13 +104,28 @@ def stDeckTopOnly : State :=
 
 #guard (legalMoves stDeckTopOnly).contains (.playCard pile₀ (card₁ .Pos))
 #guard !(legalMoves stDeckTopOnly).contains (.playCard pile₀ (card₁ .Neg))
+#guard !(legalMoves stDeckTopOnly).contains (.discard pile₀ (card₁ .Pos))
 
-#guard legalPlayCardFrom [] [card₁ .Pos, card₁ .Neg] [] (card₁ .Pos)
-#guard !legalPlayCardFrom [] [card₁ .Pos, card₁ .Neg] [] (card₁ .Neg)
-#guard legalPlayCardFrom [card₁ .Pos] [] [] (card₁ .Pos)
+def emptyScratch := Game.emptyPiles testRules
+
+#guard legalPlayCardFrom [] [card₁ .Pos, card₁ .Neg] emptyScratch [] (card₁ .Pos)
+#guard !legalPlayCardFrom [] [card₁ .Pos, card₁ .Neg] emptyScratch [] (card₁ .Neg)
+#guard legalPlayCardFrom [card₁ .Pos] [] emptyScratch [] (card₁ .Pos)
+
+def scratchWithTop : Vector (List Card) testRules.maxPiles :=
+  Game.emptyPiles testRules |>.set pile₀ [card₁ .Pos, card₁ .Neg]
+
+def stScratchTopOnly : State :=
+  { mkState [] fillerDeck [] (Lcg.ofSeed 2) with
+    playerScratchPiles := fun _ => scratchWithTop }
+
+#guard (legalMoves stScratchTopOnly).contains (.playCard pile₀ (card₁ .Pos))
+#guard !(legalMoves stScratchTopOnly).contains (.playCard pile₀ (card₁ .Neg))
+#guard (legalMoves stScratchTopOnly).contains (.discard pile₀ (card₁ .Pos))
+#guard (legalMoves stScratchTopOnly).contains (.discard pile₁ (card₁ .Pos))
 
 def maxThenDiscard : Turn :=
-  [.playCard pile₀ (card₁ .Pos), .playCard pile₀ (card₂ .Pos), .discard (card₁ .Neg)]
+  [.playCard pile₀ (card₁ .Pos), .playCard pile₀ (card₂ .Pos), .discard pile₀ (card₁ .Neg)]
 
 def capTurn : Turn :=
   [.playCard pile₀ (card₁ .Pos), .playCard pile₀ (card₂ .Pos)]
@@ -138,8 +153,13 @@ def afterCapPlayNeg :=
       st.discardPile == [card₂ .Pos, card₁ .Pos]
   | none => false
 
-#guard match Game.takePlayerCard (rules := testRules) [card₁ .Pos] [card₁ .Pos, card₁ .Neg] (card₁ .Pos) with
-  | some (hand, deck) => hand == [card₁ .Pos] && deck == [card₁ .Neg]
+#guard match Game.takePlayerCard (rules := testRules) [card₁ .Pos] [card₁ .Pos, card₁ .Neg] emptyScratch (card₁ .Pos) with
+  | some (hand, deck, _) => hand == [card₁ .Pos] && deck == [card₁ .Neg]
+  | none => false
+
+#guard match Game.takePlayerCard (rules := testRules) [] [] scratchWithTop (card₁ .Pos) with
+  | some (hand, deck, scratch) =>
+    hand == [] && deck == [] && scratch.get pile₀ == [card₁ .Neg]
   | none => false
 
 def stReshuffleDiscard : State :=
@@ -191,6 +211,9 @@ def runIO : IO Unit := do
     ("legalMove rejects bad open", !legalMove st₀ (.playCard pile₀ (card₂ .Pos))),
     ("player deck top playable", legalMove stDeckTopOnly (.playCard pile₀ (card₁ .Pos))),
     ("hidden player deck card rejected", !legalMove stDeckTopOnly (.playCard pile₀ (card₁ .Neg))),
+    ("deck top not discardable", !legalMove stDeckTopOnly (.discard pile₀ (card₁ .Pos))),
+    ("scratch pile top playable", legalMove stScratchTopOnly (.playCard pile₀ (card₁ .Pos))),
+    ("buried scratch card rejected", !legalMove stScratchTopOnly (.playCard pile₀ (card₁ .Neg))),
   ]
 
   let (successes, failures) := tests.partition (·.2)

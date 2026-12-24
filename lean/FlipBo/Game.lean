@@ -14,7 +14,7 @@ instance {numPlayers : Nat} : BEq (Player numPlayers) :=
 abbrev PileNumber (rules : Rules) := Fin rules.maxPiles
 
 inductive Move (rules : Rules) where
-  | discard (card : Card rules)
+  | discard (scratchPile : PileNumber rules) (card : Card rules)
   | playCard (pile : PileNumber rules) (card : Card rules)
 deriving Repr, DecidableEq
 
@@ -30,8 +30,10 @@ abbrev Turn (rules : Rules) := List (Move rules)
     **Visibility (`Perspective`):** the viewer sees all of their own hand; for every seat, the deck
     top, total deck count, and full scratch piles; plus table piles. No other hands, no draw pile.
 
-    **Move:** hand or top of `playerDeck` (list head); win when `playerDeck` is empty. A **turn** is a
-    legal sequence of moves for the current seat (ends on discard or when no moves remain). -/
+    **Move:** table plays use hand, top of `playerDeck` (list head), or top of any scratch pile; discard-to-scratch targets a
+    scratch pile index, spending from hand or scratch top only (not deck).
+    Win when `playerDeck` is empty. A **turn** is a legal sequence of moves for the current seat
+    (ends on discard or when no moves remain). -/
 structure State (ρ : Type u) [Rng ρ] (rules : Rules) where
   playedCards : Vector (List (Card rules)) rules.maxPiles
   /-- Face-down shared draw pile (not included in `Perspective`). -/
@@ -108,8 +110,7 @@ def validPlayOnPile {rules} (pile : List (Card rules)) (card : Card rules) : Boo
     (card.sign == top.sign && card.natNumber == top.natNumber + 1) ||
       (card.sign == top.sign.opposite && card.natNumber == top.natNumber)
 
-/-! Spend a card from the current seat's hand, or only the face of `playerDeck` (list head), onto
-    a `playedCards` pile. -/
+/-! Spend a card from the current seat's hand, deck top, or a scratch pile top onto `playedCards`. -/
 
 def handContains {rules} (hand : List (Card rules)) (card : Card rules) : Bool :=
   hand.any (· == card)
@@ -118,38 +119,89 @@ def removeCardFromHand {rules} (hand : List (Card rules)) (card : Card rules) : 
   let i ← hand.findIdx? (· == card)
   return hand.eraseIdx i
 
-/-- Card is in hand, or is the visible top of the player's deck (not buried deck cards). -/
-def playerCanUseCard {rules} (hand deck : List (Card rules)) (card : Card rules) : Bool :=
-  handContains hand card ||
-    (playerDeckTop deck |>.map (· == card) |>.getD false)
+/-- `card` is the list head of some scratch pile (only tops are spendable). -/
+def scratchExposesCard {rules} (scratch : Vector (List (Card rules)) rules.maxPiles) (card : Card rules) : Bool :=
+  (List.finRange rules.maxPiles).any fun pile =>
+    match pileTop (scratch.get pile) with
+    | some top => top == card
+    | none => false
 
-def legalPlayCardFrom {rules} (hand deck : List (Card rules)) (pile : List (Card rules))
+def findScratchPileWithTop {rules} (scratch : Vector (List (Card rules)) rules.maxPiles) (card : Card rules) :
+    Option (PileNumber rules) :=
+  (List.finRange rules.maxPiles).find? fun pile =>
+    match pileTop (scratch.get pile) with
+    | some top => top == card
+    | none => false
+
+def popScratchTop {rules} (scratch : Vector (List (Card rules)) rules.maxPiles) (card : Card rules) :
+    Option (Vector (List (Card rules)) rules.maxPiles) := do
+  let pile ← findScratchPileWithTop scratch card
+  return scratch.set pile (scratch.get pile).tail
+
+/-- Card is in hand, deck top, or top of some scratch pile. -/
+def playerCanUseCard {rules} (hand deck : List (Card rules))
+    (scratch : Vector (List (Card rules)) rules.maxPiles) (card : Card rules) : Bool :=
+  handContains hand card ||
+    (playerDeckTop deck |>.map (· == card) |>.getD false) ||
+    scratchExposesCard scratch card
+
+/-- Discard-to-scratch: hand or scratch top (not deck top). -/
+def playerCanDiscardCard {rules} (hand : List (Card rules))
+    (scratch : Vector (List (Card rules)) rules.maxPiles) (card : Card rules) : Bool :=
+  handContains hand card || scratchExposesCard scratch card
+
+def legalPlayCardFrom {rules} (hand deck : List (Card rules))
+    (scratch : Vector (List (Card rules)) rules.maxPiles) (pile : List (Card rules))
     (card : Card rules) : Bool :=
-  playerCanUseCard hand deck card && validPlayOnPile pile card
+  playerCanUseCard hand deck scratch card && validPlayOnPile pile card
 
 def insertUniqueCard {rules} (xs : List (Card rules)) (c : Card rules) : List (Card rules) :=
   if xs.any (· == c) then xs else c :: xs
 
-/-- Distinct cards the current player may spend (hand cards plus deck top when present). -/
-def playableCards {rules} (hand deck : List (Card rules)) : List (Card rules) :=
+/-- Distinct spendable tops: hand, deck top, each scratch pile top. -/
+def playableCards {rules} (hand deck : List (Card rules))
+    (scratch : Vector (List (Card rules)) rules.maxPiles) : List (Card rules) :=
   let fromHand := hand.foldl insertUniqueCard []
-  match playerDeckTop deck with
-  | some top => insertUniqueCard fromHand top
-  | none => fromHand
+  let withDeck :=
+    match playerDeckTop deck with
+    | some top => insertUniqueCard fromHand top
+    | none => fromHand
+  (List.finRange rules.maxPiles).foldl (fun acc pile =>
+    match pileTop (scratch.get pile) with
+    | some top => insertUniqueCard acc top
+    | none => acc) withDeck
 
-/-- Prefer the deck top when the same card appears in both hand and deck. -/
-def takePlayerCard {rules} (hand deck : List (Card rules)) (card : Card rules) :
-    Option (List (Card rules) × List (Card rules)) :=
+/-- Table play spend order: deck top, then hand, then first matching scratch top. -/
+def takePlayerCard {rules} (hand deck : List (Card rules))
+    (scratch : Vector (List (Card rules)) rules.maxPiles) (card : Card rules) :
+    Option (List (Card rules) × List (Card rules) × Vector (List (Card rules)) rules.maxPiles) :=
   match playerDeckTop deck with
   | some top =>
-    if top == card then some (hand, deck.tail)
+    if top == card then some (hand, deck.tail, scratch)
     else
       match removeCardFromHand hand card with
-      | some hand' => some (hand', deck)
-      | none => none
+      | some hand' => some (hand', deck, scratch)
+      | none =>
+        match popScratchTop scratch card with
+        | some scratch' => some (hand, deck, scratch')
+        | none => none
   | none =>
     match removeCardFromHand hand card with
-    | some hand' => some (hand', deck)
+    | some hand' => some (hand', deck, scratch)
+    | none =>
+      match popScratchTop scratch card with
+      | some scratch' => some (hand, deck, scratch')
+      | none => none
+
+/-- Discard spend order: hand, then scratch top (never deck). -/
+def takeDiscardCard {rules} (hand : List (Card rules))
+    (scratch : Vector (List (Card rules)) rules.maxPiles) (card : Card rules) :
+    Option (List (Card rules) × Vector (List (Card rules)) rules.maxPiles) :=
+  match removeCardFromHand hand card with
+  | some hand' => some (hand', scratch)
+  | none =>
+    match popScratchTop scratch card with
+    | some scratch' => some (hand, scratch')
     | none => none
 
 def firstPile (rules : Rules) : PileNumber rules :=
@@ -158,12 +210,9 @@ def firstPile (rules : Rules) : PileNumber rules :=
 def emptyPiles (rules : Rules) : Vector (List (Card rules)) rules.maxPiles :=
   Vector.ofFn fun _ => []
 
-def scratchPile {rules} (stacks : Vector (List (Card rules)) rules.maxPiles) : List (Card rules) :=
-  stacks.get (firstPile rules)
-
-def setScratchPile {rules} (stacks : Vector (List (Card rules)) rules.maxPiles) (cards : List (Card rules)) :
-    Vector (List (Card rules)) rules.maxPiles :=
-  stacks.set (firstPile rules) cards
+def pushScratchCard {rules} (stacks : Vector (List (Card rules)) rules.maxPiles) (pile : PileNumber rules)
+    (card : Card rules) : Vector (List (Card rules)) rules.maxPiles :=
+  stacks.set pile (card :: stacks.get pile)
 
 def tablePile {rules} (stacks : Vector (List (Card rules)) rules.maxPiles) (pile : PileNumber rules) :
     List (Card rules) :=
@@ -293,44 +342,46 @@ def legalPlayCard {rules ρ} [Rng ρ] (st : Game.State ρ rules) (pile : PileNum
     Bool :=
   let hand := st.playerHand st.currentPlayer
   let deck := st.playerDeck st.currentPlayer
-  legalPlayCardFrom hand deck (tablePile st.playedCards pile) card
+  let scratch := st.playerScratchPiles st.currentPlayer
+  legalPlayCardFrom hand deck scratch (tablePile st.playedCards pile) card
 
 def legalMove {rules ρ} [Rng ρ] (st : Game.State ρ rules) (m : Move rules) : Bool :=
   let hand := st.playerHand st.currentPlayer
-  let deck := st.playerDeck st.currentPlayer
+  let scratch := st.playerScratchPiles st.currentPlayer
   match m with
-  | .discard card =>
-    playerCanUseCard hand deck card
+  | .discard _scratchPile card =>
+    playerCanDiscardCard hand scratch card
   | .playCard pile card =>
     st.legalPlayCard pile card
 
 def legalMoves {rules ρ} [Rng ρ] (st : Game.State ρ rules) : List (Move rules) :=
   let hand := st.playerHand st.currentPlayer
   let deck := st.playerDeck st.currentPlayer
-  let cards := playableCards hand deck
+  let scratch := st.playerScratchPiles st.currentPlayer
+  let cards := playableCards hand deck scratch
   let piles := List.finRange rules.maxPiles
+  let scratchPiles := List.finRange rules.maxPiles
   let candidates :=
     cards.flatMap fun card =>
-      Move.discard card ::
-        piles.map fun pile => Move.playCard pile card
+      scratchPiles.map (Move.discard · card) ++ piles.map fun pile => Move.playCard pile card
   candidates.filter (st.legalMove ·)
 
-/-- Remove `card` from the current seat (deck top preferred over a duplicate in hand) and push it onto
+/-- Remove `card` from hand, deck top, or scratch top (deck first when ambiguous) and push onto
     `playedCards` pile `pile`, including max-value cap discard. -/
 def applyPlayCard {rules ρ} [Rng ρ] (st : Game.State ρ rules) (pile : PileNumber rules) (card : Card rules) :
     Option (Game.State ρ rules) :=
   if !st.legalPlayCard pile card then none
   else do
-    let (hand', deck') ←
-      takePlayerCard (st.playerHand st.currentPlayer) (st.playerDeck st.currentPlayer) card
-    let (played', discard') := afterTablePlay st.playedCards st.discardPile pile card
     let cur := st.currentPlayer
+    let (hand', deck', scratch') ←
+      takePlayerCard (st.playerHand cur) (st.playerDeck cur) (st.playerScratchPiles cur) card
+    let (played', discard') := afterTablePlay st.playedCards st.discardPile pile card
     let afterPlay : Game.State ρ rules := {
       playedCards := played'
       drawPile := st.drawPile
       playerHand := fun pl => if pl == cur then hand' else st.playerHand pl
       playerDeck := fun pl => if pl == cur then deck' else st.playerDeck pl
-      playerScratchPiles := st.playerScratchPiles
+      playerScratchPiles := fun pl => if pl == cur then scratch' else st.playerScratchPiles pl
       discardPile := discard'
       currentPlayer := st.currentPlayer
       rng := st.rng
@@ -341,18 +392,17 @@ def applyMove {rules ρ} [Rng ρ] (st : Game.State ρ rules) (m : Move rules) : 
   if !st.legalMove m then none
   else
     match m with
-    | .discard card => do
-      let (hand', deck') ←
-        takePlayerCard (st.playerHand st.currentPlayer) (st.playerDeck st.currentPlayer) card
-      let scratch := st.playerScratchPiles st.currentPlayer
-      let scratch' := setScratchPile scratch (scratchPile scratch ++ [card])
-      let next := nextPlayer st.currentPlayer rules.numPlayers_pos
+    | .discard scratchPile card => do
       let cur := st.currentPlayer
+      let (hand', scratchSpent) ←
+        takeDiscardCard (st.playerHand cur) (st.playerScratchPiles cur) card
+      let scratch' := pushScratchCard scratchSpent scratchPile card
+      let next := nextPlayer st.currentPlayer rules.numPlayers_pos
       let afterDiscard : Game.State ρ rules := {
         playedCards := st.playedCards
         drawPile := st.drawPile
         playerHand := fun pl => if pl == cur then hand' else st.playerHand pl
-        playerDeck := fun pl => if pl == cur then deck' else st.playerDeck pl
+        playerDeck := st.playerDeck
         playerScratchPiles := fun pl =>
           if pl == cur then scratch' else st.playerScratchPiles pl
         discardPile := st.discardPile

@@ -238,23 +238,32 @@ def decodeGameStateFull (bs : ByteArray) : Option WireState := do
 
 def encodeMove (m : WireMove) : ByteArray :=
   match m with
-  | .discard card =>
-    encodeSubmessage 1 (encodeSubmessage 1 (encodeCard card))
+  | .discard scratchPile card =>
+    let body := encodeSubmessage 1 (encodeCard card) ++ encodeUInt32Field 2 (UInt32.ofNat scratchPile.val)
+    encodeSubmessage 1 body
   | .playCard pile card =>
     let body := encodeUInt32Field 1 (UInt32.ofNat pile.val) ++ encodeSubmessage 2 (encodeCard card)
     encodeSubmessage 2 body
 
-structure CardAcc where found : Option WireCard
+structure DiscardAcc where
+  card : Option WireCard
+  scratchPile : Nat
 
-def decodeDiscardPayload (bs : ByteArray) : Option WireCard := do
-  let acc ← foldFields bs 0 bs.size ({ found := none } : CardAcc) fun acc fieldNum wireType payload =>
-    if acc.found.isSome then
-      pure acc
-    else if fieldNum == 1 && wireType == 2 then
-      pure ({ found := decodeCard payload } : CardAcc)
+def decodeDiscardPayload (bs : ByteArray) : Option WireMove := do
+  let acc ← foldFields bs 0 bs.size ({ card := none, scratchPile := 0 } : DiscardAcc) fun acc fieldNum wireType payload =>
+    if fieldNum == 1 && wireType == 2 then
+      pure { acc with card := decodeCard payload }
+    else if fieldNum == 2 && wireType == 0 then
+      do
+        let n ← varintPayloadToUInt32 payload
+        pure { acc with scratchPile := n.toNat }
     else
       pure acc
-  acc.found
+  let card ← acc.card
+  if h : acc.scratchPile < stdRules.maxPiles then
+    pure (Move.discard ⟨acc.scratchPile, h⟩ card)
+  else
+    none
 
 def decodePlayCardPayload (bs : ByteArray) : Option WireMove := do
   let (pile?, card?) ← foldFields bs 0 bs.size (none, none) fun (pile?, card?) fieldNum wireType payload =>
@@ -283,8 +292,8 @@ def decodeMove (bs : ByteArray) : Option WireMove := do
       pure acc
     else if fieldNum == 1 && wireType == 2 then
       do
-        let c ← decodeDiscardPayload payload
-        pure ({ found := some (Move.discard c) } : MoveAcc)
+        let m ← decodeDiscardPayload payload
+        pure ({ found := some m } : MoveAcc)
     else if fieldNum == 2 && wireType == 2 then
       do
         let p ← decodePlayCardPayload payload
