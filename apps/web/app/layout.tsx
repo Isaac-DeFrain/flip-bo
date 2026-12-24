@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import Script from 'next/script';
 
+import { AppChrome } from '@/components/Chrome/AppChrome';
 import { ThemeProvider } from '@/components/Theme/ThemeProvider';
-import { ThemeToggle } from '@/components/Theme/ThemeToggle';
 import { themeInitScript } from '@/lib/theme';
 
 import { pixelFont } from './styles/fonts';
@@ -23,7 +23,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       </head>
       <body className={pixelFont.className}>
         <ThemeProvider>
-          <ThemeToggle />
+          <AppChrome />
           {children}
         </ThemeProvider>
       </body>

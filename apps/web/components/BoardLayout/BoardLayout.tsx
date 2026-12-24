@@ -95,7 +95,6 @@ function PlayerRow({
   isCurrent,
   drag,
   scratchDrops,
-  dragOverScratchIndex,
   hideHands,
 }: {
   row: BoardSnapshot['topPlayer'];
@@ -108,10 +107,8 @@ function PlayerRow({
     active: boolean;
     canAcceptAt: (scratchIndex: number) => boolean;
     onDragOver: (scratchIndex: number) => (event: DragEvent<HTMLDivElement>) => void;
-    onDragLeave: (event: DragEvent<HTMLDivElement>) => void;
     onDrop: (scratchIndex: number) => (event: DragEvent<HTMLDivElement>) => void;
   };
-  dragOverScratchIndex?: number | null;
 }) {
   const scratchPiles = padScratchPiles(row.scratchPiles);
   const hand =
@@ -151,14 +148,12 @@ function PlayerRow({
                   compact
                   revealStack
                   cards={scratchPiles[scratchIndex] ?? []}
-                  highlighted={dragOverScratchIndex === scratchIndex}
                   dropTarget={
                     scratchDrops && isViewer && isCurrent
                       ? {
                           active: scratchDrops.active,
                           canAccept: scratchDrops.active && scratchDrops.canAcceptAt(scratchIndex),
                           onDragOver: scratchDrops.onDragOver(scratchIndex),
-                          onDragLeave: scratchDrops.onDragLeave,
                           onDrop: scratchDrops.onDrop(scratchIndex),
                         }
                       : undefined
@@ -211,9 +206,6 @@ export function BoardLayout({
 
   const [draggedCard, setDraggedCard] = useState<UiCard | null>(null);
   const [draggingSource, setDraggingSource] = useState<CardSpendSource | null>(null);
-  const [dragOverPile, setDragOverPile] = useState<number | null>(null);
-  const [dragOverScratchIndex, setDragOverScratchIndex] = useState<number | null>(null);
-
   const canDrag =
     !privacyScreen &&
     interactive &&
@@ -230,8 +222,6 @@ export function BoardLayout({
   const clearDrag = useCallback(() => {
     setDraggedCard(null);
     setDraggingSource(null);
-    setDragOverPile(null);
-    setDragOverScratchIndex(null);
   }, []);
 
   const scheduleClearDrag = useCallback(() => {
@@ -264,23 +254,12 @@ export function BoardLayout({
       }
       event.preventDefault();
       event.dataTransfer.dropEffect = validPileMask[pileIndex] ? 'move' : 'none';
-      setDragOverPile(pileIndex);
-      setDragOverScratchIndex(null);
     },
     [draggedCard, validPileMask],
   );
 
-  const handlePileDragLeave = useCallback((event: DragEvent<HTMLDivElement>) => {
-    const next = event.relatedTarget;
-    if (next instanceof Node && event.currentTarget.contains(next)) {
-      return;
-    }
-    setDragOverPile(null);
-  }, []);
-
   const handlePileDrop = useCallback(
     (pileIndex: number) => (event: DragEvent<HTMLDivElement>) => {
-      setDragOverPile(null);
       const payload = parseDropPayload(event);
       if (!payload || !onPlayToPile) {
         clearDrag();
@@ -299,14 +278,6 @@ export function BoardLayout({
     },
     [clearDrag, onPlayToPile, parseDropPayload, snapshot.playedPiles],
   );
-
-  const handleScratchDragLeave = useCallback((event: DragEvent<HTMLDivElement>) => {
-    const next = event.relatedTarget;
-    if (next instanceof Node && event.currentTarget.contains(next)) {
-      return;
-    }
-    setDragOverScratchIndex(null);
-  }, []);
 
   const viewerScratchRow = bottomIsViewer ? snapshot.bottomPlayer : snapshot.topPlayer;
   const viewerScratchSlotCount = clampScratchSlotCount(
@@ -332,12 +303,8 @@ export function BoardLayout({
           event.preventDefault();
           const accept = isScratchDiscardTarget(scratchIndex, viewerScratchSlotCount);
           event.dataTransfer.dropEffect = accept ? 'move' : 'none';
-          setDragOverScratchIndex(scratchIndex);
-          setDragOverPile(null);
         },
-        onDragLeave: handleScratchDragLeave,
         onDrop: (scratchIndex: number) => (event: DragEvent<HTMLDivElement>) => {
-          setDragOverScratchIndex(null);
           const payload = parseDropPayload(event);
           if (!payload || !onDiscardToScratch || payload.source.kind === 'deck') {
             clearDrag();
@@ -359,7 +326,6 @@ export function BoardLayout({
         isCurrent={snapshot.topPlayer.seat === snapshot.currentPlayerSeat}
         drag={dragSession}
         scratchDrops={!bottomIsViewer ? scratchDropsForViewer : undefined}
-        dragOverScratchIndex={!bottomIsViewer ? dragOverScratchIndex : null}
         hideHands={privacyScreen}
       />
       <div className={styles.table} aria-label="Table piles">
@@ -368,14 +334,12 @@ export function BoardLayout({
             <Pile
               key={`played-${index}`}
               cards={pile}
-              highlighted={Boolean(draggedCard && validPileMask[index] && dragOverPile !== index)}
               dropTarget={
                 canDrag
                   ? {
                       active: draggedCard !== null,
                       canAccept: Boolean(draggedCard && validPileMask[index]),
                       onDragOver: handlePileDragOver(index),
-                      onDragLeave: handlePileDragLeave,
                       onDrop: handlePileDrop(index),
                     }
                   : undefined
@@ -394,7 +358,6 @@ export function BoardLayout({
         isCurrent={snapshot.bottomPlayer.seat === snapshot.currentPlayerSeat}
         drag={dragSession}
         scratchDrops={bottomIsViewer ? scratchDropsForViewer : undefined}
-        dragOverScratchIndex={bottomIsViewer ? dragOverScratchIndex : null}
         hideHands={privacyScreen}
       />
       {winner !== null && onPlayAgain ? (

@@ -13,7 +13,6 @@ type SpendableCardProps = {
   onDragStart: (card: UiCard, source: CardSpendSource) => void;
   onDragEnd: () => void;
   selected?: boolean;
-  highlighted?: boolean;
 };
 
 export function SpendableCard({
@@ -24,7 +23,6 @@ export function SpendableCard({
   onDragStart,
   onDragEnd,
   selected = false,
-  highlighted = false,
 }: SpendableCardProps) {
   const dragging = draggingSource !== null && sourcesEqual(draggingSource, source);
 
@@ -33,7 +31,6 @@ export function SpendableCard({
       variant="face"
       card={card}
       selected={selected}
-      highlighted={highlighted}
       draggable={draggable}
       dragging={dragging}
       onDragStart={(event: DragEvent<HTMLDivElement>) =>

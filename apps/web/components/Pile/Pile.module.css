@@ -89,33 +89,3 @@
   border: 2px solid var(--color-card-border);
   border-top: none;
 }
-
-.badge {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  z-index: 20;
-  min-width: 18px;
-  padding: 2px 4px;
-  font-size: 8px;
-  line-height: 1;
-  text-align: center;
-  color: var(--color-badge-text);
-  background-color: var(--color-badge);
-  border: 2px solid var(--color-window-border);
-}
-
-.highlighted .top {
-  filter: drop-shadow(0 0 2px var(--color-highlight));
-}
-
-.dropAccept .stack {
-  outline: 3px solid var(--color-highlight);
-  outline-offset: 2px;
-}
-
-.dropReject .stack {
-  outline: 3px solid var(--color-neg);
-  outline-offset: 2px;
-  opacity: 0.85;
-}

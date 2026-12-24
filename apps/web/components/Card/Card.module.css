@@ -55,10 +55,6 @@
   outline-offset: 1px;
 }
 
-.highlighted {
-  box-shadow: 0 0 0 2px var(--color-highlight);
-}
-
 .draggable {
   cursor: grab;
   touch-action: none;

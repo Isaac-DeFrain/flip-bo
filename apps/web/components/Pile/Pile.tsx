@@ -11,7 +11,7 @@ type PileDropTarget = {
   active: boolean;
   canAccept: boolean;
   onDragOver: (event: DragEvent<HTMLDivElement>) => void;
-  onDragLeave: (event: DragEvent<HTMLDivElement>) => void;
+  onDragLeave?: (event: DragEvent<HTMLDivElement>) => void;
   onDrop: (event: DragEvent<HTMLDivElement>) => void;
 };
 
@@ -24,12 +24,12 @@ type SpendableTop = {
   onDragEnd: () => void;
 };
 
-const REVEAL_STACK_STEP_PX = 8;
+/** Vertical offset per card in a reveal stack; exposes the 8px corner index on the card below. */
+const REVEAL_STACK_STEP_PX = 12;
 
 type PileProps = {
   cards: UiCard[];
   label?: string;
-  highlighted?: boolean;
   compact?: boolean;
   /** Show every card face with a vertical offset (scratch piles). */
   revealStack?: boolean;
@@ -40,7 +40,6 @@ type PileProps = {
 export function Pile({
   cards,
   label,
-  highlighted = false,
   compact = false,
   revealStack = false,
   dropTarget,
@@ -50,16 +49,9 @@ export function Pile({
   const stackMinHeight =
     revealStack && depth > 0 ? 64 + (depth - 1) * REVEAL_STACK_STEP_PX : undefined;
 
-  const dropClass =
-    dropTarget?.active && dropTarget.canAccept
-      ? ` ${styles.dropAccept}`
-      : dropTarget?.active && !dropTarget.canAccept
-        ? ` ${styles.dropReject}`
-        : '';
-
   return (
     <div
-      className={`${styles.pile}${compact ? ` ${styles.compact}` : ''}${highlighted ? ` ${styles.highlighted}` : ''}${dropClass}`}
+      className={`${styles.pile}${compact ? ` ${styles.compact}` : ''}`}
       aria-label={label ?? (depth > 0 ? `Pile of ${depth} cards` : 'Empty pile')}
     >
       <div
@@ -88,7 +80,7 @@ export function Pile({
                     : undefined;
                 const layerStyle = revealStack
                   ? {
-                      top: layerIndex * REVEAL_STACK_STEP_PX,
+                      top: (depth - 1 - layerIndex) * REVEAL_STACK_STEP_PX,
                       zIndex: depth - layerIndex,
                     }
                   : undefined;
@@ -105,12 +97,11 @@ export function Pile({
                         source={spendableTop.source}
                         draggable={spendableTop.draggable}
                         draggingSource={spendableTop.draggingSource}
-                        highlighted={highlighted}
                         onDragStart={spendableTop.onDragStart}
                         onDragEnd={spendableTop.onDragEnd}
                       />
                     ) : isTop || revealStack ? (
-                      <Card variant="face" card={card} highlighted={isTop && highlighted} />
+                      <Card variant="face" card={card} />
                     ) : (
                       <div className={styles.peek} aria-hidden="true" />
                     )}
@@ -119,7 +110,6 @@ export function Pile({
               })
           : null}
       </div>
-      {depth > 1 ? <span className={styles.badge}>{depth}</span> : null}
     </div>
   );
 }

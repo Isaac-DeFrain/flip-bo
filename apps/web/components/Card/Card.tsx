@@ -9,7 +9,6 @@ type CardProps = {
   variant: 'face' | 'back';
   card?: UiCard;
   selected?: boolean;
-  highlighted?: boolean;
   draggable?: boolean;
   dragging?: boolean;
   onDragStart?: (event: DragEvent<HTMLDivElement>) => void;
@@ -20,7 +19,6 @@ export function Card({
   variant,
   card,
   selected = false,
-  highlighted = false,
   draggable = false,
   dragging = false,
   onDragStart,
@@ -29,7 +27,7 @@ export function Card({
   if (variant === 'back') {
     return (
       <div
-        className={`${styles.card} ${styles.back} pixelArt${selected ? ` ${styles.selected}` : ''}${highlighted ? ` ${styles.highlighted}` : ''}${dragging ? ` ${styles.dragging}` : ''}`}
+        className={`${styles.card} ${styles.back} pixelArt${selected ? ` ${styles.selected}` : ''}${dragging ? ` ${styles.dragging}` : ''}`}
         aria-label="Hidden card"
         draggable={draggable}
         onDragStart={onDragStart}
@@ -46,7 +44,7 @@ export function Card({
 
   return (
     <div
-      className={`${styles.card} ${styles.face} ${signClass}${draggable ? ` ${styles.draggable}` : ''}${selected ? ` ${styles.selected}` : ''}${highlighted ? ` ${styles.highlighted}` : ''}${dragging ? ` ${styles.dragging}` : ''}`}
+      className={`${styles.card} ${styles.face} ${signClass}${draggable ? ` ${styles.draggable}` : ''}${selected ? ` ${styles.selected}` : ''}${dragging ? ` ${styles.dragging}` : ''}`}
       aria-label={formatCardLabel(card)}
       draggable={draggable}
       onDragStart={onDragStart}
