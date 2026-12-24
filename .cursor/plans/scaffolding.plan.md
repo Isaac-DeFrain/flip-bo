@@ -8,17 +8,22 @@ Lean daemon + Protobuf-over-TCP + Next.js monorepo with Nix flake.
 - **IPC:** A connection carries any number of request/response exchanges. Each message is **`uint32_be(byte_length)`** then protobuf **`Request`**; responses use the same framing with **`Response`**.
 - **TypeScript:** `@flip-bo/engine-node` uses `net.connect`, can spawn the daemon, types from `.proto` codegen.
 - **Next.js:** Engine calls only from **Node server** contexts (Route Handlers, Server Actions, Vitest)—not Edge.
+- **Frontend:** 16-bit (SNES-era) look in DOM + CSS; local **hotseat** for v1. See **Frontend (16-bit style)**.
 
 ```mermaid
 flowchart LR
+  Browser["Browser (React UI)"]
   subgraph node [Node_server]
-    Next[Next.js]
+    Next[Next.js Server Actions]
+    Store[In-memory game store]
     Client["@flip-bo/engine-node"]
   end
   subgraph lean [Lean_daemon]
     Engine[flip_bo_engine]
     Logic[FlipBo logic stack]
   end
+  Browser -->|"view model only"| Next
+  Next --> Store
   Next --> Client
   Client -->|"TCP loopback framed protobuf"| Engine
   Engine --> Logic
@@ -44,7 +49,7 @@ flowchart LR
 | `buf.yaml`, `buf.gen.yaml`             | Generate TS into `packages/engine-node/src/gen/`                       |
 | `lean/`                                | Lake project, `flip-bo-engine` + `flip-bo-tests` executables           |
 | `packages/engine-node/`                | TCP client, framing, `startEngine`, `callEngine` (planned)             |
-| `apps/web/`                            | Next.js App Router + Tailwind (planned)                                |
+| `apps/web/`                            | Next.js App Router, CSS Modules, 16-bit UI (planned)                   |
 | `scripts/`                             | `fmt`, `lint`, `engine-smoke.mjs`, `pre-commit` hook                   |
 | `package.json`, `pnpm-workspace.yaml`  | Root scripts and workspace                                             |
 
@@ -72,14 +77,61 @@ Malformed length (zero, over 1 MiB, or truncated): close the connection. Undecod
 
 `proto/flip_bo/engine/v1/engine.proto`:
 
-- `Request` with `oneof payload { Ping ping = 1; GameRulesRequest game_limits = 2; }`
-- `Response` with `oneof payload { PingReply ping = 1; GameRulesReply game_limits = 2; Error error = 3; }`
+- `Request` with `oneof payload { Ping ping = 1; GameRulesRequest game_rules = 2; }`
+- `Response` with `oneof payload { PingReply ping = 1; GameRulesReply game_rules = 2; Error error = 3; }`
 - `GameRulesReply.rules` is `flip_bo.rules.v1.Rules`
 
 Smoke behavior:
 
 - `Ping` → pong string
 - `GameRules` → `stdRules`: `max_card_number` **12**, `max_piles` **4**, `max_hand_size` **5**, `num_players` **2**
+
+### Game RPCs (planned, required by the frontend)
+
+The engine stays **stateless**: every request carries the full state, and the Node game store owns persistence.
+
+`rules.v1` additions (mirror `Game.State`):
+
+```proto
+message Pile { repeated Card cards = 1; }          // top = first element (Lean `pileTop` = head)
+
+message PlayerPublicInfo {
+  optional Card deck_top = 1;
+  uint32 deck_card_count = 2;
+  repeated Pile scratch_piles = 3;                  // length = rules.max_piles; all cards public
+}
+
+message Perspective {
+  repeated Card my_hand = 1;                        // viewer only
+  repeated PlayerPublicInfo by_player = 2;          // length = rules.num_players
+  repeated Pile played_piles = 3;
+  uint32 current_player = 4;
+}
+
+message PlayerState {
+  repeated Card hand = 1;                           // authoritative; omitted from opponents' perspective
+  repeated Pile scratch_piles = 2;
+  repeated Card player_deck = 3;                    // authoritative; hidden tail omitted client-side
+}
+
+message GameState {
+  repeated Pile played_piles = 1;                   // length = rules.max_piles
+  repeated Card draw_pile = 2;                      // secret until drawn
+  repeated Card discard_pile = 3;                   // authoritative; reshuffled into draw_pile when draw empty
+  repeated PlayerState players = 4;                 // length = rules.num_players
+  uint32 current_player = 5;
+  uint64 rng_state = 6;                             // Lean `Rng.state`
+}
+```
+
+`engine.v1` additions:
+
+| Request                                | Response                                        |
+| -------------------------------------- | ----------------------------------------------- |
+| `NewGameRequest { uint64 seed }`       | `GameStateReply`                                |
+| `ApplyPlayRequest { GameState; Play }` | `GameStateReply`, or `Error { "illegal_play" }` |
+
+`GameStateReply { GameState state = 1; repeated Play legal_plays = 2; }`. Lean computes `legal_plays` so the UI never re-implements `validPlayOnPile` or `legalPlay`.
 
 ---
 
@@ -119,6 +171,13 @@ Binaries: `lean/.lake/build/bin/flip-bo-engine`, `lean/.lake/build/bin/flip-bo-t
 
 Handlers stay thin wrappers over pure `FlipBo.Logic` / `Game` functions.
 
+**Needed for the frontend:**
+
+- `Game.fullDeck rules` + `Game.newGame rules numPlayers seed`: build and shuffle the deck, deal each hand to `maxHandSize`, then `beginTurn`. Deck composition (copies per sign and number) is **undecided**; settle it in Lean first.
+- `Game.State.legalPlays st : List (Play rules)`: enumerate the hand against every pile plus discard, filtered by `legalPlay`.
+- `Proto/Wire.lean`: nested/repeated message encode **and decode** (`GameState`, `Play`), plus a round-trip `#guard` test in `Tests/`.
+- `Game.State.hasWon`: empty `playerDeck`. Draw: `topUpHand` uses `drawPile` only; when empty, `discardPile` shuffles into `drawPile` and discard clears. Visibility: `State.perspective viewer` (no draw pile; viewer's full hand; every seat's deck top + deck count + scratch piles + table). `newGame` still TODO.
+
 ---
 
 ## TypeScript (`@flip-bo/engine-node`)
@@ -132,10 +191,82 @@ Handlers stay thin wrappers over pure `FlipBo.Logic` / `Game` functions.
 
 ## Next.js (`apps/web`)
 
-- Scaffold: TypeScript, Tailwind, App Router, ESLint.
+- Scaffold: TypeScript, App Router, ESLint, **CSS Modules** (no Tailwind; one styling system, no inline styles).
 - `app/api/engine-smoke/route.ts` — `GameRules` via `callEngine`, return JSON.
 - `next.config.ts` — `transpilePackages: ['@flip-bo/engine-node']` if required.
 - Dependency: `"@flip-bo/engine-node": "workspace:*"`.
+
+---
+
+## Frontend (16-bit style)
+
+**Goal:** SNES-era presentation (limited palette, pixel font, chunky window frames, stepped animation) with cards that stay **legible at a glance**.
+
+### Rendering approach
+
+- **DOM + CSS**, not canvas. Text stays real text: crisp, selectable, and screen-reader friendly.
+- **Pixel font:** self-hosted via `next/font/local` (candidate: _Press Start 2P_, OFL-1.1; audit license before adding). Use it only at **integer multiples of its design size** (8px grid: 16 / 24 / 32px) so glyphs never blur.
+- **Integer scaling:** fixed logical stage (e.g. 512x448 CSS px = 2x SNES 256x224), scaled with **CSS media-query breakpoints** (1x/2x/3x). No JS-computed inline transforms.
+- **Sprites:** frame borders, card backs, and table felt as small PNG sprite sheets with `image-rendering: pixelated`, plus `border-image` 9-slice for RPG-style windows.
+- **Palette:** ~16 colours as CSS custom properties in `app/styles/palette.css`; every component references variables, never hex literals.
+- **Motion:** `steps()` timing for card slides and the cursor blink. Under `prefers-reduced-motion`, swap to instant state changes.
+
+### Card legibility rules
+
+- Minimum card face **48x64 logical px** (96x128 at 2x).
+- **Large centred numeral** (24px+ pixel font) plus a **corner index** (number + sign glyph) so fanned or stacked cards still read.
+- **Sign is encoded twice, by colour _and_ shape** (e.g. `+` sun / `-` moon glyph). Never colour alone.
+- Numeral vs card face contrast **at least WCAG AA 4.5:1**. Card face is a flat light tile, no dithering behind the numeral.
+- Stacked piles show the **top card fully** and only a 4px edge for each card beneath, plus a count badge.
+- Every card element gets an `aria-label` (e.g. "Positive 7").
+
+### Screen layout (logical stage)
+
+```text
++--------------------------------------------------+
+| P2  hand: [##][##][##][##][##]   scratch: [ 5-]  |  opponent (backs only)
+|                                                  |
+|   [pile1] [pile2] [pile3] [pile4]   deck  disc.  |  table
+|                                                  |
+| P1  hand: [ 3+][ 7-][ 1+][12-][ 4+]  scratch:[ ]  |  current player
++--------------------------------------------------+
+| > Player 1's turn. Choose a card.                |  RPG dialog window
++--------------------------------------------------+
+```
+
+### Interaction
+
+- **Mouse/touch:** select a hand card, then a highlighted target (table pile or own scratch pile = discard).
+- **Keyboard (SNES pad):** arrows move a blinking cursor, `Z` = A (confirm), `X` = B (cancel), `Enter` = Start.
+- Targets highlight **only** when the selected card appears in `legal_plays` from the engine.
+- An illegal or rejected play shows a message in the dialog window. State is unchanged.
+
+### Hotseat flow
+
+- The Node **game store** (`Map<gameId, GameState>`, in memory) holds full state. The browser receives a **view model**: the current player's hand, public piles, opponent hand **count**, scratch tops, and `legal_plays`.
+- After each turn change, a **"Pass to Player N — press Start"** interstitial hides the board so the next player can't see the previous hand.
+- Server Actions: `newGame(seed?)`, `submitPlay(gameId, play)`, `getView(gameId)`.
+
+### `apps/web` structure
+
+```text
+app/
+  page.tsx                  title screen ("PRESS START")
+  game/[id]/page.tsx        board
+  game/actions.ts           Server Actions (engine + store)
+  styles/palette.css        palette variables
+  styles/fonts.ts           next/font/local pixel font
+components/
+  Card/      Card.tsx, Card.module.css
+  Pile/      Pile.tsx, Pile.module.css
+  Hand/      Hand.tsx, Hand.module.css
+  Window/    Window.tsx, Window.module.css   (9-slice dialog frame)
+  PassScreen/
+lib/
+  gameStore.ts              in-memory store
+  viewModel.ts              GameState -> per-player view (hides other hands)
+public/sprites/             card back, frame, felt (pixel PNGs)
+```
 
 ---
 
@@ -147,6 +278,12 @@ Handlers stay thin wrappers over pure `FlipBo.Logic` / `Game` functions.
 4. **`nix flake check`:** `checks.lean-ts` layout smoke (`lean/`, `proto/`, buf config). Full lake + `pnpm test` locally via **Verification** below.
 
 Future: Vitest `globalSetup` with `startEngine()` when `engine-node` lands.
+
+Frontend:
+
+- **Vitest:** `viewModel.ts` (other player's hand never leaks), `gameStore.ts`, and Server Actions against a real engine (`NewGame` then `ApplyPlay`, legal and illegal).
+- **Engine smoke:** add `NewGame` and an illegal `ApplyPlay` case to `scripts/engine-smoke.mjs`.
+- **Visual check:** browser screenshot at 1x/2x/3x. Card numerals readable at 1x, and sign distinguishable in grayscale.
 
 ---
 
@@ -173,7 +310,10 @@ Future: Vitest `globalSetup` with `startEngine()` when `engine-node` lands.
 - gRPC/Connect public API on same protos
 - Connection pooling / request pipelining
 - Nix-packaged engine via `buildLakePackage`
-- Serialize full `Game.State` / `Play` over RPC using `rules.v1` messages
+- Online multiplayer over WebSockets (replaces hotseat pass screen with per-player views)
+- Persistent game store (survives server restart)
+- Chiptune SFX / music (muted by default)
+- Win/end condition in `Game` + game-over screen
 
 ---
 
@@ -187,6 +327,11 @@ Future: Vitest `globalSetup` with `startEngine()` when `engine-node` lands.
 - [ ] TS codegen (needs `packages/engine-node`)
 - [ ] `packages/engine-node` client + tests
 - [ ] `apps/web` + engine-smoke route
+- [ ] Lean `fullDeck` / `newGame` / `legalPlays` (decide deck composition)
+- [ ] `rules.v1` `GameState` + `engine.v1` `NewGame` / `ApplyPlay` RPCs, Lean wire decode + round-trip tests
+- [ ] Frontend: palette, pixel font, `Window`, `Card` (legibility rules), `Pile`, `Hand`
+- [ ] Frontend: game store, view model, Server Actions, hotseat pass screen
+- [ ] Frontend: keyboard cursor controls + reduced-motion
 - [ ] README
 - [ ] Extend `checks.lean-ts` to assert `rules.proto` exists
 
