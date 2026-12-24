@@ -1,8 +1,8 @@
 'use client';
 
-import { useTheme } from './ThemeProvider';
+import chrome from '@/components/Chrome/chromeStack.module.css';
 
-import styles from './ThemeToggle.module.css';
+import { useTheme } from './ThemeProvider';
 
 export function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();
@@ -11,7 +11,7 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
-      className={styles.toggle}
+      className={chrome.toggle}
       onClick={toggleTheme}
       aria-label={`Switch to ${nextLabel.toLowerCase()} mode`}
     >

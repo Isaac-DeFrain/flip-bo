@@ -81,14 +81,16 @@ export function DemoBoardClient() {
   }, [dismissPass, showPass, showPassScreen]);
 
   return (
-    <BoardLayout
-      snapshot={snapshot}
-      showPassScreen={showPassScreen}
-      onPassContinue={dismissPass}
-      interactive
-      onPlayToPile={onPlayToPile}
-      onDiscardToScratch={onDiscardToScratch}
-      onPlayAgain={onPlayAgain}
-    />
+    <>
+      <BoardLayout
+        snapshot={snapshot}
+        showPassScreen={showPassScreen}
+        onPassContinue={dismissPass}
+        interactive
+        onPlayToPile={onPlayToPile}
+        onDiscardToScratch={onDiscardToScratch}
+        onPlayAgain={onPlayAgain}
+      />
+    </>
   );
 }

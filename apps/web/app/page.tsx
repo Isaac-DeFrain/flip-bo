@@ -1,5 +1,4 @@
-import Link from 'next/link';
-
+import { GameStartLink } from '@/components/Music/GameStartLink';
 import { Stage } from '@/components/Stage/Stage';
 
 import styles from './page.module.css';
@@ -9,9 +8,9 @@ export default function Home() {
     <Stage>
       <main className={styles.titleScreen}>
         <h1 className={styles.gameTitle}>flip-bo</h1>
-        <Link href="/game/demo" className={styles.start}>
+        <GameStartLink href="/game/demo" className={styles.start}>
           START
-        </Link>
+        </GameStartLink>
       </main>
     </Stage>
   );
