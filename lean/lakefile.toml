@@ -7,7 +7,7 @@ name = "FlipBo"
 
 [[lean_lib]]
 name = "Tests"
-roots = ["Tests.GameSequences"]
+roots = ["Tests.GameSequences", "Tests.ProtoWire"]
 
 [[lean_exe]]
 name = "flip-bo-engine"
