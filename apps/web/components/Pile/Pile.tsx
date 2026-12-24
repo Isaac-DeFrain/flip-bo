@@ -1,25 +1,47 @@
+import type { DragEvent } from 'react';
+
 import { Card } from '@/components/Card/Card';
 import type { UiCard } from '@/lib/uiTypes';
 
 import styles from './Pile.module.css';
 
+type PileDropTarget = {
+  active: boolean;
+  canAccept: boolean;
+  onDragOver: (event: DragEvent<HTMLDivElement>) => void;
+  onDragLeave: (event: DragEvent<HTMLDivElement>) => void;
+  onDrop: (event: DragEvent<HTMLDivElement>) => void;
+};
+
 type PileProps = {
   cards: UiCard[];
   label?: string;
   highlighted?: boolean;
+  dropTarget?: PileDropTarget;
 };
 
-export function Pile({ cards, label, highlighted = false }: PileProps) {
+export function Pile({ cards, label, highlighted = false, dropTarget }: PileProps) {
   const depth = cards.length;
-  const top = cards[0];
+
+  const dropClass =
+    dropTarget?.active && dropTarget.canAccept
+      ? ` ${styles.dropAccept}`
+      : dropTarget?.active && !dropTarget.canAccept
+        ? ` ${styles.dropReject}`
+        : '';
 
   return (
     <div
-      className={`${styles.pile}${highlighted ? ` ${styles.highlighted}` : ''}`}
+      className={`${styles.pile}${highlighted ? ` ${styles.highlighted}` : ''}${dropClass}`}
       aria-label={label ?? (depth > 0 ? `Pile of ${depth} cards` : 'Empty pile')}
     >
       {label ? <span className={styles.label}>{label}</span> : null}
-      <div className={styles.stack}>
+      <div
+        className={styles.stack}
+        onDragOver={dropTarget?.onDragOver}
+        onDragLeave={dropTarget?.onDragLeave}
+        onDrop={dropTarget?.onDrop}
+      >
         {depth === 0 ? <div className={styles.emptySlot} aria-hidden="true" /> : null}
         {depth > 0
           ? cards

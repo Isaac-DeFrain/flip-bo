@@ -5,7 +5,7 @@ const c = (sign: 'pos' | 'neg', number: number) => ({ sign, number });
 export const demoBoardSnapshot: BoardSnapshot = {
   viewerSeat: 1,
   currentPlayerSeat: 1,
-  dialogText: "Player 1's turn. Choose a card.",
+  dialogText: "Player 1's turn. Drag a card onto a legal pile.",
   topPlayer: {
     seat: 2,
     hand: { kind: 'hidden', count: 5 },

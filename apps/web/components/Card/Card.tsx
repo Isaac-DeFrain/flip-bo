@@ -1,3 +1,5 @@
+import type { DragEvent } from 'react';
+
 import { formatCardLabel, signGlyph, signShapeClass } from '@/lib/cardDisplay';
 import type { UiCard } from '@/lib/uiTypes';
 
@@ -8,14 +10,30 @@ type CardProps = {
   card?: UiCard;
   selected?: boolean;
   highlighted?: boolean;
+  draggable?: boolean;
+  dragging?: boolean;
+  onDragStart?: (event: DragEvent<HTMLDivElement>) => void;
+  onDragEnd?: (event: DragEvent<HTMLDivElement>) => void;
 };
 
-export function Card({ variant, card, selected = false, highlighted = false }: CardProps) {
+export function Card({
+  variant,
+  card,
+  selected = false,
+  highlighted = false,
+  draggable = false,
+  dragging = false,
+  onDragStart,
+  onDragEnd,
+}: CardProps) {
   if (variant === 'back') {
     return (
       <div
-        className={`${styles.card} ${styles.back} pixelArt${selected ? ` ${styles.selected}` : ''}${highlighted ? ` ${styles.highlighted}` : ''}`}
+        className={`${styles.card} ${styles.back} pixelArt${selected ? ` ${styles.selected}` : ''}${highlighted ? ` ${styles.highlighted}` : ''}${dragging ? ` ${styles.dragging}` : ''}`}
         aria-label="Hidden card"
+        draggable={draggable}
+        onDragStart={onDragStart}
+        onDragEnd={onDragEnd}
       />
     );
   }
@@ -29,8 +47,11 @@ export function Card({ variant, card, selected = false, highlighted = false }: C
 
   return (
     <div
-      className={`${styles.card} ${styles.face} ${signClass}${selected ? ` ${styles.selected}` : ''}${highlighted ? ` ${styles.highlighted}` : ''}`}
+      className={`${styles.card} ${styles.face} ${signClass}${draggable ? ` ${styles.draggable}` : ''}${selected ? ` ${styles.selected}` : ''}${highlighted ? ` ${styles.highlighted}` : ''}${dragging ? ` ${styles.dragging}` : ''}`}
       aria-label={formatCardLabel(card)}
+      draggable={draggable}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
     >
       <span className={`${styles.corner} ${shapeClass}`} aria-hidden="true">
         <span className={styles.cornerNumber}>{card.number}</span>

@@ -93,3 +93,14 @@
 .highlighted .top {
   filter: drop-shadow(0 0 2px var(--color-highlight));
 }
+
+.dropAccept .stack {
+  outline: 3px solid var(--color-highlight);
+  outline-offset: 2px;
+}
+
+.dropReject .stack {
+  outline: 3px solid var(--color-neg);
+  outline-offset: 2px;
+  opacity: 0.85;
+}

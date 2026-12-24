@@ -100,12 +100,16 @@ def hasWon {rules ρ} [Rng ρ] (st : Game.State ρ rules) (player : Player rules
 
 end State
 
+/-- Table pile (`playedCards` stack): empty piles accept only `1`; otherwise same-sign `+1` or opposite-sign same value. -/
 def validPlayOnPile {rules} (pile : List (Card rules)) (card : Card rules) : Bool :=
   match pileTop pile with
   | none => card.natNumber == 1
   | some top =>
     (card.sign == top.sign && card.natNumber == top.natNumber + 1) ||
       (card.sign == top.sign.opposite && card.natNumber == top.natNumber)
+
+/-! Spend a card from the current seat's hand, or only the face of `playerDeck` (list head), onto
+    a `playedCards` pile. -/
 
 def handContains {rules} (hand : List (Card rules)) (card : Card rules) : Bool :=
   hand.any (· == card)
@@ -114,9 +118,14 @@ def removeCardFromHand {rules} (hand : List (Card rules)) (card : Card rules) : 
   let i ← hand.findIdx? (· == card)
   return hand.eraseIdx i
 
+/-- Card is in hand, or is the visible top of the player's deck (not buried deck cards). -/
 def playerCanUseCard {rules} (hand deck : List (Card rules)) (card : Card rules) : Bool :=
   handContains hand card ||
     (playerDeckTop deck |>.map (· == card) |>.getD false)
+
+def legalPlayCardFrom {rules} (hand deck : List (Card rules)) (pile : List (Card rules))
+    (card : Card rules) : Bool :=
+  playerCanUseCard hand deck card && validPlayOnPile pile card
 
 def insertUniqueCard {rules} (xs : List (Card rules)) (c : Card rules) : List (Card rules) :=
   if xs.any (· == c) then xs else c :: xs
@@ -280,6 +289,12 @@ def beginTurn {rules ρ} [Rng ρ] (st : Game.State ρ rules) :
     Game.State ρ rules :=
   st.topUpHand st.currentPlayer
 
+def legalPlayCard {rules ρ} [Rng ρ] (st : Game.State ρ rules) (pile : PileNumber rules) (card : Card rules) :
+    Bool :=
+  let hand := st.playerHand st.currentPlayer
+  let deck := st.playerDeck st.currentPlayer
+  legalPlayCardFrom hand deck (tablePile st.playedCards pile) card
+
 def legalMove {rules ρ} [Rng ρ] (st : Game.State ρ rules) (m : Move rules) : Bool :=
   let hand := st.playerHand st.currentPlayer
   let deck := st.playerDeck st.currentPlayer
@@ -287,7 +302,7 @@ def legalMove {rules ρ} [Rng ρ] (st : Game.State ρ rules) (m : Move rules) : 
   | .discard card =>
     playerCanUseCard hand deck card
   | .playCard pile card =>
-    playerCanUseCard hand deck card && validPlayOnPile (tablePile st.playedCards pile) card
+    st.legalPlayCard pile card
 
 def legalMoves {rules ρ} [Rng ρ] (st : Game.State ρ rules) : List (Move rules) :=
   let hand := st.playerHand st.currentPlayer
@@ -299,6 +314,28 @@ def legalMoves {rules ρ} [Rng ρ] (st : Game.State ρ rules) : List (Move rules
       Move.discard card ::
         piles.map fun pile => Move.playCard pile card
   candidates.filter (st.legalMove ·)
+
+/-- Remove `card` from the current seat (deck top preferred over a duplicate in hand) and push it onto
+    `playedCards` pile `pile`, including max-value cap discard. -/
+def applyPlayCard {rules ρ} [Rng ρ] (st : Game.State ρ rules) (pile : PileNumber rules) (card : Card rules) :
+    Option (Game.State ρ rules) :=
+  if !st.legalPlayCard pile card then none
+  else do
+    let (hand', deck') ←
+      takePlayerCard (st.playerHand st.currentPlayer) (st.playerDeck st.currentPlayer) card
+    let (played', discard') := afterTablePlay st.playedCards st.discardPile pile card
+    let cur := st.currentPlayer
+    let afterPlay : Game.State ρ rules := {
+      playedCards := played'
+      drawPile := st.drawPile
+      playerHand := fun pl => if pl == cur then hand' else st.playerHand pl
+      playerDeck := fun pl => if pl == cur then deck' else st.playerDeck pl
+      playerScratchPiles := st.playerScratchPiles
+      discardPile := discard'
+      currentPlayer := st.currentPlayer
+      rng := st.rng
+    }
+    some (if hand'.isEmpty then State.beginTurn afterPlay else afterPlay)
 
 def applyMove {rules ρ} [Rng ρ] (st : Game.State ρ rules) (m : Move rules) : Option (Game.State ρ rules) :=
   if !st.legalMove m then none
@@ -323,22 +360,8 @@ def applyMove {rules ρ} [Rng ρ] (st : Game.State ρ rules) (m : Move rules) : 
         rng := st.rng
       }
       some (State.beginTurn afterDiscard)
-    | .playCard pile card => do
-      let (hand', deck') ←
-        takePlayerCard (st.playerHand st.currentPlayer) (st.playerDeck st.currentPlayer) card
-      let (played', discard') := afterTablePlay st.playedCards st.discardPile pile card
-      let cur := st.currentPlayer
-      let afterPlay : Game.State ρ rules := {
-        playedCards := played'
-        drawPile := st.drawPile
-        playerHand := fun pl => if pl == cur then hand' else st.playerHand pl
-        playerDeck := fun pl => if pl == cur then deck' else st.playerDeck pl
-        playerScratchPiles := st.playerScratchPiles
-        discardPile := discard'
-        currentPlayer := st.currentPlayer
-        rng := st.rng
-      }
-      some (if hand'.isEmpty then State.beginTurn afterPlay else afterPlay)
+    | .playCard pile card =>
+      st.applyPlayCard pile card
 
 end State
 

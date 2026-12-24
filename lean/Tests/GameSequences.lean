@@ -55,10 +55,10 @@ def card₁ (sign : Sign) : Card :=
 def card₂ (sign : Sign) : Card :=
   { sign, number := ⟨1, by decide⟩ }
 
-def pile₀ : PileNumber := ⟨0, testRules.maxPiles_pos⟩
+def pile₀ : PileNumber := ⟨0, by decide⟩
 def pile₁ : PileNumber := ⟨1, by decide⟩
 
-def player₀ : Player := ⟨0, testRules.numPlayers_pos⟩
+def player₀ : Player := ⟨0, by decide⟩
 
 def mkState (hand remaining playerDeck : List Card) (rng : Lcg) : State :=
   { playedCards := Game.emptyPiles testRules
@@ -104,6 +104,10 @@ def stDeckTopOnly : State :=
 
 #guard (legalMoves stDeckTopOnly).contains (.playCard pile₀ (card₁ .Pos))
 #guard !(legalMoves stDeckTopOnly).contains (.playCard pile₀ (card₁ .Neg))
+
+#guard legalPlayCardFrom [] [card₁ .Pos, card₁ .Neg] [] (card₁ .Pos)
+#guard !legalPlayCardFrom [] [card₁ .Pos, card₁ .Neg] [] (card₁ .Neg)
+#guard legalPlayCardFrom [card₁ .Pos] [] [] (card₁ .Pos)
 
 def maxThenDiscard : Turn :=
   [.playCard pile₀ (card₁ .Pos), .playCard pile₀ (card₂ .Pos), .discard (card₁ .Neg)]
