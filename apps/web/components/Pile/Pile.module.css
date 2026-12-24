@@ -20,6 +20,13 @@
   min-height: 64px;
 }
 
+.dropLayer {
+  position: absolute;
+  inset: 0;
+  /* Above spendable top (20) so discard drops hit the pile while a card is dragging */
+  z-index: 25;
+}
+
 .emptySlot {
   width: 48px;
   height: 64px;
@@ -34,7 +41,7 @@
 }
 
 .top {
-  z-index: 10;
+  z-index: 20;
 }
 
 .layer0 {

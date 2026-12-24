@@ -9,9 +9,13 @@
 
 .playerRow {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr auto auto;
   gap: 8px;
   align-items: end;
+}
+
+.playerRowActive .playerLabel {
+  color: var(--color-highlight);
 }
 
 .rowTop {
@@ -25,10 +29,39 @@
 }
 
 .handArea,
-.scratchArea {
+.scratchArea,
+.playerDeckArea {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.playerDeckStack {
+  position: relative;
+  width: 48px;
+  min-height: 64px;
+}
+
+.emptyDeck {
+  width: 48px;
+  height: 64px;
+  border: 2px dashed var(--color-text-muted);
+  opacity: 0.5;
+}
+
+.deckCount {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  min-width: 18px;
+  padding: 2px 4px;
+  font-size: 8px;
+  line-height: 1;
+  text-align: center;
+  color: var(--color-badge-text);
+  background-color: var(--color-badge);
+  border: 2px solid var(--color-window-border);
 }
 
 .handCaption {
@@ -36,6 +69,14 @@
   line-height: 1;
   color: var(--color-text-muted);
   text-transform: lowercase;
+}
+
+.scratchStacks {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: flex-end;
 }
 
 .table {

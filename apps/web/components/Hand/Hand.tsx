@@ -1,7 +1,6 @@
-import type { DragEvent } from 'react';
-
 import { Card } from '@/components/Card/Card';
-import { CARD_DRAG_MIME, encodeCardDrag } from '@/lib/cardDrag';
+import { SpendableCard } from '@/components/SpendableCard/SpendableCard';
+import type { CardSpendSource } from '@/lib/cardDrag';
 import type { UiCard, UiHand } from '@/lib/uiTypes';
 
 import styles from './Hand.module.css';
@@ -10,8 +9,8 @@ type HandProps = {
   hand: UiHand;
   selectedIndex?: number;
   draggableCards?: boolean;
-  draggingIndex?: number | null;
-  onCardDragStart?: (card: UiCard, handIndex: number) => void;
+  draggingSource?: CardSpendSource | null;
+  onCardDragStart?: (card: UiCard, source: CardSpendSource) => void;
   onCardDragEnd?: () => void;
 };
 
@@ -19,7 +18,7 @@ export function Hand({
   hand,
   selectedIndex,
   draggableCards = false,
-  draggingIndex = null,
+  draggingSource = null,
   onCardDragStart,
   onCardDragEnd,
 }: HandProps) {
@@ -38,39 +37,32 @@ export function Hand({
     );
   }
 
-  const handleDragStart =
-    (card: UiCard, handIndex: number) => (event: DragEvent<HTMLDivElement>) => {
-      if (!draggableCards) {
-        event.preventDefault();
-        return;
-      }
-
-      event.dataTransfer.effectAllowed = 'move';
-      event.dataTransfer.setData(
-        CARD_DRAG_MIME,
-        encodeCardDrag({ sign: card.sign, number: card.number, handIndex }),
-      );
-      onCardDragStart?.(card, handIndex);
-    };
-
   return (
     <ul className={styles.hand} aria-label="Your hand">
-      {hand.cards.map((card: UiCard, index) => (
-        <li
-          key={`${card.sign}-${card.number}-${index}`}
-          className={`${styles.slot} ${styles[`slot${index}`] ?? styles.slotDefault}${selectedIndex === index ? ` ${styles.slotSelected}` : ''}${draggingIndex === index ? ` ${styles.slotDragging}` : ''}`}
-        >
-          <Card
-            variant="face"
-            card={card}
-            selected={selectedIndex === index}
-            draggable={draggableCards}
-            dragging={draggingIndex === index}
-            onDragStart={handleDragStart(card, index)}
-            onDragEnd={() => onCardDragEnd?.()}
-          />
-        </li>
-      ))}
+      {hand.cards.map((card: UiCard, index) => {
+        const source: CardSpendSource = { kind: 'hand', index };
+        const dragging =
+          draggingSource !== null &&
+          draggingSource.kind === 'hand' &&
+          draggingSource.index === index;
+
+        return (
+          <li
+            key={`${card.sign}-${card.number}-${index}`}
+            className={`${styles.slot} ${styles[`slot${index}`] ?? styles.slotDefault}${selectedIndex === index ? ` ${styles.slotSelected}` : ''}${dragging ? ` ${styles.slotDragging}` : ''}`}
+          >
+            <SpendableCard
+              card={card}
+              source={source}
+              draggable={draggableCards}
+              draggingSource={draggingSource}
+              selected={selectedIndex === index}
+              onDragStart={onCardDragStart ?? (() => undefined)}
+              onDragEnd={() => onCardDragEnd?.()}
+            />
+          </li>
+        );
+      })}
     </ul>
   );
 }

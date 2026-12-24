@@ -16,7 +16,6 @@ export function PassScreen({ playerNumber, onContinue }: PassScreenProps) {
         <p id="pass-title" className={styles.message}>
           Pass to Player {playerNumber}
         </p>
-        <p className={styles.hint}>Press Start</p>
         <button type="button" className={styles.startButton} onClick={onContinue}>
           Start
         </button>

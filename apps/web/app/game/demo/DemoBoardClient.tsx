@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { BoardLayout } from '@/components/BoardLayout/BoardLayout';
-import { tryPlayToPile } from '@/lib/boardActions';
+import { beginTurn, tryDiscardToScratch, tryPlayToPile, winnerSeat } from '@/lib/boardActions';
+import type { CardSpendSource } from '@/lib/cardDrag';
 import { demoBoardSnapshot } from '@/lib/fixtures/demoBoard';
 
 export function DemoBoardClient() {
@@ -12,23 +13,55 @@ export function DemoBoardClient() {
 
   const dismissPass = useCallback(() => {
     setShowPassScreen(false);
+    setSnapshot((current) => {
+      const seated = { ...current, viewerSeat: current.currentPlayerSeat };
+      return beginTurn(seated);
+    });
   }, []);
 
   const showPass = useCallback(() => {
     setShowPassScreen(true);
   }, []);
 
-  const onPlayToPile = useCallback((handIndex: number, pileIndex: number) => {
+  const onPlayToPile = useCallback((source: CardSpendSource, pileIndex: number) => {
     let accepted = false;
     setSnapshot((current) => {
-      const next = tryPlayToPile(current, { handIndex, pileIndex });
+      const next = tryPlayToPile(current, pileIndex, source);
       if (!next) {
         return current;
       }
+
       accepted = true;
       return next;
     });
+
     return accepted;
+  }, []);
+
+  const onDiscardToScratch = useCallback((source: CardSpendSource, scratchIndex: number) => {
+    let accepted = false;
+    let gameWon = false;
+    setSnapshot((current) => {
+      const next = tryDiscardToScratch(current, source, scratchIndex);
+      if (!next) {
+        return current;
+      }
+
+      accepted = true;
+      gameWon = winnerSeat(next) !== null;
+      return next;
+    });
+
+    if (accepted && !gameWon) {
+      setShowPassScreen(true);
+    }
+
+    return accepted;
+  }, []);
+
+  const onPlayAgain = useCallback(() => {
+    setSnapshot(demoBoardSnapshot);
+    setShowPassScreen(true);
   }, []);
 
   useEffect(() => {
@@ -54,6 +87,8 @@ export function DemoBoardClient() {
       onPassContinue={dismissPass}
       interactive
       onPlayToPile={onPlayToPile}
+      onDiscardToScratch={onDiscardToScratch}
+      onPlayAgain={onPlayAgain}
     />
   );
 }

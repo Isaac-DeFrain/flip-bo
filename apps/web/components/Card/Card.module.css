@@ -18,13 +18,11 @@
 }
 
 .pos .centerNumber,
-.pos .cornerSign,
 .pos .cornerNumber {
   color: var(--color-pos);
 }
 
 .neg .centerNumber,
-.neg .cornerSign,
 .neg .cornerNumber {
   color: var(--color-neg);
 }
@@ -43,41 +41,11 @@
   position: absolute;
   top: 4px;
   left: 4px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  font-size: 8px;
   line-height: 1;
 }
 
 .cornerNumber {
   font-size: 8px;
-}
-
-.cornerSign {
-  font-size: 10px;
-  font-weight: bold;
-}
-
-.signSun::before {
-  content: '☀';
-  font-size: 8px;
-  color: var(--color-pos-glyph);
-}
-
-.signMoon::before {
-  content: '☽';
-  font-size: 8px;
-  color: var(--color-neg-glyph);
-}
-
-.signSun .cornerSign {
-  color: var(--color-pos-glyph);
-}
-
-.signMoon .cornerSign {
-  color: var(--color-neg-glyph);
 }
 
 .selected {

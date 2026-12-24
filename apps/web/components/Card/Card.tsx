@@ -1,6 +1,6 @@
 import type { DragEvent } from 'react';
 
-import { formatCardLabel, signGlyph, signShapeClass } from '@/lib/cardDisplay';
+import { formatCardLabel } from '@/lib/cardDisplay';
 import type { UiCard } from '@/lib/uiTypes';
 
 import styles from './Card.module.css';
@@ -43,7 +43,6 @@ export function Card({
   }
 
   const signClass = card.sign === 'pos' ? styles.pos : styles.neg;
-  const shapeClass = styles[signShapeClass(card.sign)];
 
   return (
     <div
@@ -53,9 +52,8 @@ export function Card({
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
     >
-      <span className={`${styles.corner} ${shapeClass}`} aria-hidden="true">
+      <span className={styles.corner} aria-hidden="true">
         <span className={styles.cornerNumber}>{card.number}</span>
-        <span className={styles.cornerSign}>{signGlyph(card.sign)}</span>
       </span>
       <span className={styles.centerNumber} aria-hidden="true">
         {card.number}
