@@ -35,6 +35,12 @@
             (writeShellScriptBin "dev" ''
               exec pnpm dev
             '')
+            (writeShellScriptBin "test" ''
+              exec pnpm test
+            '')
+            (writeShellScriptBin "lint" ''
+              exec pnpm lint
+            '')
           ];
         };
 
