@@ -132,7 +132,7 @@ message GameState {
 | `NewGameRequest { uint64 seed }`       | `GameStateReply`                                |
 | `ApplyTurnRequest { GameState; Turn }` | `GameStateReply`, or `Error { "illegal_turn" }` |
 
-`GameStateReply { GameState state = 1; repeated Turn legal_turns = 2; }`. Lean computes `legal_turns` so the UI never re-implements `validPlayOnPile` or `legalMove`.
+`GameStateReply { GameState state = 1; repeated Move legal_moves = 2; optional uint32 winner = 3; }`. Lean computes `legal_moves` (and `winner`) so the UI never re-implements `validPlayOnPile` or `legalMove`.
 
 ---
 
@@ -238,12 +238,12 @@ Handlers stay thin wrappers over pure `FlipBo.Logic` / `Game` functions.
 
 - **Mouse/touch:** select a hand card, then a highlighted target (table pile or own scratch pile = discard).
 - **Keyboard (SNES pad):** arrows move a blinking cursor, `Z` = A (confirm), `X` = B (cancel), `Enter` = Start.
-- Targets highlight **only** when the selected card appears in a `legal_turns` move from the engine.
+- Targets highlight **only** when the selected card appears in a `legal_moves` entry from the engine.
 - An illegal or rejected turn shows a message in the dialog window. State is unchanged.
 
 ### Hotseat flow
 
-- The Node **game store** (`Map<gameId, GameState>`, in memory) holds full state. The browser receives a **view model**: the current player's hand, public piles, opponent hand **count**, scratch tops, and `legal_turns`.
+- The Node **game store** (`Map<gameId, StoredGame>`, in memory) holds authoritative state. The browser receives a **view model**: the current player's hand, public piles, opponent hand **count**, scratch tops, and `legal_moves`.
 - After each turn change, a **"Pass to Player N — press Start"** interstitial hides the board so the next player can't see the previous hand.
 - Server Actions: `newGame(seed?)`, `submitTurn(gameId, turn)`, `getView(gameId)`.
 
@@ -328,7 +328,8 @@ Frontend:
 - [ ] `packages/engine-node` TCP client (`startEngine`, `callEngine`) + engine Vitest
 - [ ] `apps/web` + engine-smoke route
 - [x] Lean `fullDeck` / `newGame` (`Rules.cardDistribution`; `stdRules` in `Logic.lean`)
-- [x] `rules.v1` `GameState` + `engine.v1` `NewGame` / `ApplyTurn` RPCs; `packages/engine-node` Vitest round-trips
+- [x] `rules.v1` `GameState` + `engine.v1` `NewGame` / `ApplyTurn` / `ApplyMove` RPCs; `packages/engine-node` Vitest round-trips
+- [x] Lean engine wired to `/game/[id]` via Server Actions + engine supervisor
 - [x] Lean wire decode + round-trip tests for `GameState` / `Move` / `Turn`
 - [ ] Frontend: palette, pixel font, `Window`, `Card` (legibility rules), `Pile`, `Hand`
 - [ ] Frontend: game store, view model, Server Actions, hotseat pass screen
