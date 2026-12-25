@@ -33,7 +33,10 @@ abbrev Turn (rules : Rules) := List (Move rules)
     **Move:** table plays use hand, top of `playerDeck` (list head), or top of any scratch pile; discard-to-scratch targets a
     scratch pile index, spending from hand or scratch top only (not deck).
     Win when `playerDeck` is empty. A **turn** is a legal sequence of moves for the current seat
-    (ends on discard or when no moves remain). -/
+    (ends on discard or when no moves remain).
+
+    **Monads:** `RngM ρ` threads the RNG; `GameM ρ rules` is `StateT` over game `State` with `Except MoveError`
+    for failed moves (`applyMoveM`, `runTurnM`). Pure entry points (`applyMove`, `runTurn`, `newGame`) run the monads. -/
 structure State (ρ : Type u) [Rng ρ] (rules : Rules) where
   playedCards : Vector (List (Card rules)) rules.maxPiles
   /-- Face-down shared draw pile (not included in `Perspective`). -/
@@ -45,6 +48,23 @@ structure State (ρ : Type u) [Rng ρ] (rules : Rules) where
   discardPile : List (Card rules)
   currentPlayer : Player rules.numPlayers
   rng : ρ
+
+inductive MoveError (rules : Rules) where
+  | illegalMove (m : Move rules)
+  | cardUnavailable (card : Card rules)
+  | atMove (index : Nat) (err : MoveError rules)
+deriving Repr
+
+namespace MoveError
+
+def message {rules} : MoveError rules → String
+  | .illegalMove m => s!"illegal move: {repr m}"
+  | .cardUnavailable c => s!"card unavailable: {repr c}"
+  | .atMove i err => s!"move {i}: {message err}"
+
+end MoveError
+
+abbrev GameM (ρ : Type) (rules : Rules) [Rng ρ] := StateT (State ρ rules) (Except (MoveError rules))
 
 def pileTop {rules} (pile : List (Card rules)) : Option (Card rules) :=
   pile.head?
@@ -175,34 +195,41 @@ def playableCards {rules} (hand deck : List (Card rules))
 def takePlayerCard {rules} (hand deck : List (Card rules))
     (scratch : Vector (List (Card rules)) rules.maxPiles) (card : Card rules) :
     Option (List (Card rules) × List (Card rules) × Vector (List (Card rules)) rules.maxPiles) :=
-  match playerDeckTop deck with
-  | some top =>
-    if top == card then some (hand, deck.tail, scratch)
-    else
-      match removeCardFromHand hand card with
-      | some hand' => some (hand', deck, scratch)
-      | none =>
-        match popScratchTop scratch card with
-        | some scratch' => some (hand, deck, scratch')
-        | none => none
-  | none =>
-    match removeCardFromHand hand card with
-    | some hand' => some (hand', deck, scratch)
-    | none =>
-      match popScratchTop scratch card with
-      | some scratch' => some (hand, deck, scratch')
-      | none => none
+  let takeDeck :=
+    match playerDeckTop deck with
+    | some top =>
+      if top == card then some (hand, deck.tail, scratch) else none
+    | none => none
+  let takeHand :=
+    removeCardFromHand hand card |>.map fun hand' => (hand', deck, scratch)
+  let takeScratch :=
+    popScratchTop scratch card |>.map fun scratch' => (hand, deck, scratch')
+  takeDeck <|> takeHand <|> takeScratch
 
 /-- Discard spend order: hand, then scratch top (never deck). -/
 def takeDiscardCard {rules} (hand : List (Card rules))
     (scratch : Vector (List (Card rules)) rules.maxPiles) (card : Card rules) :
     Option (List (Card rules) × Vector (List (Card rules)) rules.maxPiles) :=
-  match removeCardFromHand hand card with
-  | some hand' => some (hand', scratch)
-  | none =>
-    match popScratchTop scratch card with
-    | some scratch' => some (hand, scratch')
-    | none => none
+  (removeCardFromHand hand card |>.map fun hand' => (hand', scratch)) <|>
+    (popScratchTop scratch card |>.map fun scratch' => (hand, scratch'))
+
+def updateSeatHand {rules ρ} [Rng ρ] (st : State ρ rules) (seat : Player rules.numPlayers)
+    (hand : List (Card rules)) : State ρ rules :=
+  { st with playerHand := fun pl => if pl == seat then hand else st.playerHand pl }
+
+def updateSeatDeck {rules ρ} [Rng ρ] (st : State ρ rules) (seat : Player rules.numPlayers)
+    (deck : List (Card rules)) : State ρ rules :=
+  { st with playerDeck := fun pl => if pl == seat then deck else st.playerDeck pl }
+
+def updateSeatScratch {rules ρ} [Rng ρ] (st : State ρ rules) (seat : Player rules.numPlayers)
+    (scratch : Vector (List (Card rules)) rules.maxPiles) : State ρ rules :=
+  { st with playerScratchPiles := fun pl => if pl == seat then scratch else st.playerScratchPiles pl }
+
+def withRngSt {rules ρ} [Rng ρ] (act : RngM ρ α) : StateM (State ρ rules) α := do
+  let st ← get
+  let (a, rng') := act.run st.rng
+  modify fun s => { s with rng := rng' }
+  return a
 
 def firstPile (rules : Rules) : PileNumber rules :=
   ⟨0, rules.maxPiles_pos⟩
@@ -240,15 +267,14 @@ def listInsertAt {rules} (xs : List (Card rules)) (idx : Nat) (c : Card rules) :
   | _, 0 => c :: xs
   | x :: xs', n + 1 => x :: listInsertAt xs' n c
 
-def shuffleCards {rules ρ} [Rng ρ] (cards : List (Card rules)) (rng : ρ) : List (Card rules) × ρ :=
-  cards.foldl (fun acc c =>
-    let (deck, rng) := acc
-    let (slot, rng') :=
-      if deck.isEmpty then (0, rng)
-      else
-        let (n, rng'') := Rng.nextNat rng (deck.length + 1) (by omega)
-        (n, rng'')
-    (listInsertAt deck slot c, rng')) ([], rng)
+def shuffleCardsM {rules ρ} [Rng ρ] (cards : List (Card rules)) : RngM ρ (List (Card rules)) := do
+  let mut deck : List (Card rules) := []
+  for c in cards do
+    let slot ←
+      if deck.isEmpty then pure 0
+      else Rng.nextNatM (deck.length + 1) (by omega)
+    deck := listInsertAt deck slot c
+  return deck
 
 /-- One `Pos` and one `Neg` card for each value `1 … maxCardNumber`. -/
 def uniqueCards (rules : Rules) : List (Card rules) :=
@@ -268,33 +294,24 @@ def fullDeck (rules : Rules) : List (Card rules) :=
   let reps := max repeats 1
   List.replicate reps unique |>.flatten
 
-def dealFrom {rules} (count : Nat) (cards : List (Card rules)) : List (Card rules) × List (Card rules) :=
-  if count == 0 then ([], cards)
-  else
-    match cards with
-    | [] => ([], [])
-    | c :: rest =>
-      let (dealt, remaining) := dealFrom (count - 1) rest
-      (c :: dealt, remaining)
+def dealFromM {rules} (count : Nat) : StateM (List (Card rules)) (List (Card rules)) :=
+  modifyGet fun pile =>
+    let dealt := pile.take count
+    (dealt, pile.drop count)
 
-def dealOpening {rules} (cards : List (Card rules)) :
-    (Player rules.numPlayers → List (Card rules)) × (Player rules.numPlayers → List (Card rules)) × List (Card rules) :=
-  (List.finRange rules.numPlayers).foldl
-    (fun (hands, decks, pile) player =>
-      let (hand', pile') := dealFrom rules.maxHandSize pile
-      let (deck', pile'') := dealFrom rules.maxPlayerDeckSize pile'
-      (fun p => if p == player then hand' else hands p,
-        fun p => if p == player then deck' else decks p,
-        pile''))
-    (fun _ => [], fun _ => [], cards)
+def dealOpeningM {rules} : StateM (List (Card rules))
+    ((Player rules.numPlayers → List (Card rules)) × (Player rules.numPlayers → List (Card rules))) :=
+  (List.finRange rules.numPlayers).foldlM (init := (fun _ => [], fun _ => [])) fun (hands, decks) player => do
+    let hand' ← dealFromM rules.maxHandSize
+    let deck' ← dealFromM rules.maxPlayerDeckSize
+    return (fun p => if p == player then hand' else hands p, fun p => if p == player then deck' else decks p)
 
 /-- Shuffle `fullDeck`, deal hands and player decks, leave the rest on `drawPile`. Table piles, discard,
     and scratch piles start empty; `currentPlayer` is player `0`. -/
-def newGame {ρ} [Rng ρ] (rules : Rules) (seed : Nat) :
-    Game.State ρ rules :=
+def newGame {ρ} [Rng ρ] (rules : Rules) (seed : Nat) : Game.State ρ rules :=
   let rng := Rng.ofSeed seed
-  let (shuffled, rng') := shuffleCards (fullDeck rules) rng
-  let (playerHand, playerDeck, drawPile) := dealOpening shuffled
+  let (shuffled, rng') := (shuffleCardsM (fullDeck rules)).run rng
+  let ((playerHand, playerDeck), drawPile) := (dealOpeningM (rules := rules)).run shuffled
   { playedCards := emptyPiles rules
     drawPile
     playerHand
@@ -305,38 +322,38 @@ def newGame {ρ} [Rng ρ] (rules : Rules) (seed : Nat) :
     rng := rng'
   }
 
-/-- Refill `hand` to `rules.maxHandSize` from `drawPile`. If `drawPile` is empty, shuffle `discard`
-    into a new `drawPile` (clearing `discard`) and continue; otherwise stop with cards still in `discard`. -/
-partial def drawToMaxHand {rules ρ} [Rng ρ] (hand draw discard : List (Card rules)) (rng : ρ) :
-    List (Card rules) × List (Card rules) × List (Card rules) × ρ :=
-  if hand.length >= rules.maxHandSize then
-    (hand, draw, discard, rng)
-  else
-    match draw with
-    | c :: rest => drawToMaxHand (c :: hand) rest discard rng
-    | [] =>
-      match discard with
-      | [] => (hand, [], [], rng)
-      | _ =>
-        let (shuffled, rng') := shuffleCards discard rng
-        drawToMaxHand hand shuffled [] rng'
-
 namespace State
+
+partial def drawToMaxHandM {rules ρ} [Rng ρ] (player : Player rules.numPlayers) : StateM (Game.State ρ rules) Unit := do
+  let st ← get
+  if (st.playerHand player).length >= rules.maxHandSize then
+    return ()
+  match st.drawPile with
+  | c :: rest =>
+    modify fun s =>
+      { updateSeatHand s player (c :: s.playerHand player) with drawPile := rest }
+    drawToMaxHandM player
+  | [] =>
+    match st.discardPile with
+    | [] => return ()
+    | discard =>
+      let shuffled ← withRngSt (shuffleCardsM discard)
+      modify fun s => { s with drawPile := shuffled, discardPile := [] }
+      drawToMaxHandM player
+
+def topUpHandM {rules ρ} [Rng ρ] (player : Player rules.numPlayers) : StateM (Game.State ρ rules) Unit :=
+  drawToMaxHandM player
+
+def beginTurnM {rules ρ} [Rng ρ] : StateM (Game.State ρ rules) Unit := do
+  let st ← get
+  topUpHandM st.currentPlayer
 
 def topUpHand {rules ρ} [Rng ρ] (st : Game.State ρ rules) (player : Player rules.numPlayers) :
     Game.State ρ rules :=
-  let (hand', deck', discard', rng') :=
-    drawToMaxHand (st.playerHand player) st.drawPile st.discardPile st.rng
-  { st with
-    playerHand := fun pl => if pl == player then hand' else st.playerHand pl
-    drawPile := deck'
-    discardPile := discard'
-    rng := rng'
-  }
+  (topUpHandM player).run st |>.snd
 
-def beginTurn {rules ρ} [Rng ρ] (st : Game.State ρ rules) :
-    Game.State ρ rules :=
-  st.topUpHand st.currentPlayer
+def beginTurn {rules ρ} [Rng ρ] (st : Game.State ρ rules) : Game.State ρ rules :=
+  (beginTurnM (rules := rules) (ρ := ρ)).run st |>.snd
 
 def legalPlayCard {rules ρ} [Rng ρ] (st : Game.State ρ rules) (pile : PileNumber rules) (card : Card rules) :
     Bool :=
@@ -366,52 +383,91 @@ def legalMoves {rules ρ} [Rng ρ] (st : Game.State ρ rules) : List (Move rules
       scratchPiles.map (Move.discard · card) ++ piles.map fun pile => Move.playCard pile card
   candidates.filter (st.legalMove ·)
 
+def applyPlayCardM {rules ρ} [Rng ρ] (pile : PileNumber rules) (card : Card rules) : GameM ρ rules Unit := do
+  let st ← get
+  unless st.legalPlayCard pile card do
+    throw (MoveError.illegalMove (.playCard pile card))
+  let cur := st.currentPlayer
+  let (hand', deck', scratch') ←
+    match takePlayerCard (st.playerHand cur) (st.playerDeck cur) (st.playerScratchPiles cur) card with
+    | some triple => pure triple
+    | none => throw (MoveError.cardUnavailable card)
+  let (played', discard') := afterTablePlay st.playedCards st.discardPile pile card
+  let afterPlay : State ρ rules := {
+    playedCards := played'
+    drawPile := st.drawPile
+    playerHand := fun pl => if pl == cur then hand' else st.playerHand pl
+    playerDeck := fun pl => if pl == cur then deck' else st.playerDeck pl
+    playerScratchPiles := fun pl => if pl == cur then scratch' else st.playerScratchPiles pl
+    discardPile := discard'
+    currentPlayer := st.currentPlayer
+    rng := st.rng
+  }
+  set afterPlay
+  if hand'.isEmpty then do
+    let st' ← get
+    let ⟨_, st''⟩ := (beginTurnM (rules := rules) (ρ := ρ)).run st'
+    set st''
+
+def applyDiscardM {rules ρ} [Rng ρ] (scratchPile : PileNumber rules) (card : Card rules) : GameM ρ rules Unit := do
+  let st ← get
+  unless st.legalMove (.discard scratchPile card) do
+    throw (MoveError.illegalMove (.discard scratchPile card))
+  let cur := st.currentPlayer
+  let (hand', scratchSpent) ←
+    match takeDiscardCard (st.playerHand cur) (st.playerScratchPiles cur) card with
+    | some pair => pure pair
+    | none => throw (MoveError.cardUnavailable card)
+  let scratch' := pushScratchCard scratchSpent scratchPile card
+  let next := nextPlayer st.currentPlayer rules.numPlayers_pos
+  let afterDiscard : State ρ rules := {
+    playedCards := st.playedCards
+    drawPile := st.drawPile
+    playerHand := fun pl => if pl == cur then hand' else st.playerHand pl
+    playerDeck := st.playerDeck
+    playerScratchPiles := fun pl => if pl == cur then scratch' else st.playerScratchPiles pl
+    discardPile := st.discardPile
+    currentPlayer := next
+    rng := st.rng
+  }
+  set afterDiscard
+  let st' ← get
+  let ⟨_, st''⟩ := (beginTurnM (rules := rules) (ρ := ρ)).run st'
+  set st''
+
+def applyMoveM {rules ρ} [Rng ρ] (m : Move rules) : GameM ρ rules Unit :=
+  match m with
+  | .discard scratchPile card => applyDiscardM scratchPile card
+  | .playCard pile card => applyPlayCardM pile card
+
+def runGame {rules ρ} [Rng ρ] (st : Game.State ρ rules) (act : GameM ρ rules Unit) :
+    Except (MoveError rules) (Game.State ρ rules) :=
+  match act.run st with
+  | .ok (_, st') => .ok st'
+  | .error e => .error e
+
 /-- Remove `card` from hand, deck top, or scratch top (deck first when ambiguous) and push onto
     `playedCards` pile `pile`, including max-value cap discard. -/
 def applyPlayCard {rules ρ} [Rng ρ] (st : Game.State ρ rules) (pile : PileNumber rules) (card : Card rules) :
     Option (Game.State ρ rules) :=
-  if !st.legalPlayCard pile card then none
-  else do
-    let cur := st.currentPlayer
-    let (hand', deck', scratch') ←
-      takePlayerCard (st.playerHand cur) (st.playerDeck cur) (st.playerScratchPiles cur) card
-    let (played', discard') := afterTablePlay st.playedCards st.discardPile pile card
-    let afterPlay : Game.State ρ rules := {
-      playedCards := played'
-      drawPile := st.drawPile
-      playerHand := fun pl => if pl == cur then hand' else st.playerHand pl
-      playerDeck := fun pl => if pl == cur then deck' else st.playerDeck pl
-      playerScratchPiles := fun pl => if pl == cur then scratch' else st.playerScratchPiles pl
-      discardPile := discard'
-      currentPlayer := st.currentPlayer
-      rng := st.rng
-    }
-    some (if hand'.isEmpty then State.beginTurn afterPlay else afterPlay)
+  (runGame st (applyPlayCardM pile card)).toOption
 
 def applyMove {rules ρ} [Rng ρ] (st : Game.State ρ rules) (m : Move rules) : Option (Game.State ρ rules) :=
   if !st.legalMove m then none
-  else
-    match m with
-    | .discard scratchPile card => do
-      let cur := st.currentPlayer
-      let (hand', scratchSpent) ←
-        takeDiscardCard (st.playerHand cur) (st.playerScratchPiles cur) card
-      let scratch' := pushScratchCard scratchSpent scratchPile card
-      let next := nextPlayer st.currentPlayer rules.numPlayers_pos
-      let afterDiscard : Game.State ρ rules := {
-        playedCards := st.playedCards
-        drawPile := st.drawPile
-        playerHand := fun pl => if pl == cur then hand' else st.playerHand pl
-        playerDeck := st.playerDeck
-        playerScratchPiles := fun pl =>
-          if pl == cur then scratch' else st.playerScratchPiles pl
-        discardPile := st.discardPile
-        currentPlayer := next
-        rng := st.rng
-      }
-      some (State.beginTurn afterDiscard)
-    | .playCard pile card =>
-      st.applyPlayCard pile card
+  else (runGame st (applyMoveM m)).toOption
+
+def runTurnM {rules ρ} [Rng ρ] (turn : Turn rules) : GameM ρ rules Unit := do
+  for (m, i) in turn.zipIdx do
+    try
+      applyMoveM m
+    catch e =>
+      match e with
+      | .atMove _ _ => throw e
+      | err => throw (MoveError.atMove i err)
+
+def runTurnE {rules ρ} [Rng ρ] (st : Game.State ρ rules) (turn : Turn rules) :
+    Except (MoveError rules) (Game.State ρ rules) :=
+  runGame st (runTurnM turn)
 
 end State
 
@@ -437,15 +493,9 @@ def LegalTrace.finalState {rules ρ} [Rng ρ] {st : Game.State ρ rules} :
   | .stop st' => st'
   | .step _ rest => finalState rest
 
-partial def State.runTurn {rules ρ} [Rng ρ] (st : Game.State ρ rules) (moves : List (Move rules)) :
+def State.runTurn {rules ρ} [Rng ρ] (st : Game.State ρ rules) (moves : List (Move rules)) :
     Option (Game.State ρ rules) :=
-  match moves with
-  | [] => some st
-  | m :: rest =>
-    if !st.legalMove m then none
-    else match st.applyMove m with
-      | none => none
-      | some st' => st'.runTurn rest
+  State.runTurnE st moves |>.toOption
 
 def State.isLegalTurn {rules ρ} [Rng ρ] (st : Game.State ρ rules) (turn : Turn rules) : Bool :=
   (st.runTurn turn).isSome

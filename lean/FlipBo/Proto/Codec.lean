@@ -57,28 +57,8 @@ def decodeCard (bs : ByteArray) : Option WireCard := do
 def encodeCardsField (fieldNum : UInt64) (cards : List WireCard) : ByteArray :=
   cards.foldl (fun acc c => bytesAppend acc (encodeSubmessage fieldNum (encodeCard c))) ByteArray.empty
 
-partial def decodeCardsRepeated (bs : ByteArray) (fieldNum : UInt64) : List WireCard :=
-  let rec loop (i : Nat) (acc : List WireCard) : List WireCard :=
-    if i ≥ bs.size then
-      acc
-    else
-      match decodeVarint bs i with
-      | none => acc
-      | some (key, j) =>
-        let f := key >>> 3
-        let wireType := key &&& 7
-        if f == fieldNum && wireType == 2 then
-          match extractSubmessage bs j with
-          | some (payload, endIdx) =>
-            match decodeCard payload with
-            | some c => loop endIdx (acc ++ [c])
-            | none => acc
-          | none => acc
-        else
-          match skipField bs j wireType with
-          | some endIdx => loop endIdx acc
-          | none => acc
-  loop 0 []
+def decodeCardsRepeated (bs : ByteArray) (fieldNum : UInt64) : List WireCard :=
+  decodeRepeated bs fieldNum decodeCard
 
 def encodePile (pile : List WireCard) : ByteArray :=
   encodeCardsField 1 pile
@@ -90,27 +70,8 @@ def decodePile (bs : ByteArray) : Option (List WireCard) :=
 def encodePilesField (fieldNum : UInt64) (piles : List (List WireCard)) : ByteArray :=
   piles.foldl (fun acc p => bytesAppend acc (encodeSubmessage fieldNum (encodePile p))) ByteArray.empty
 
-partial def decodePilesRepeated (bs : ByteArray) (fieldNum : UInt64) : List (List WireCard) :=
-  let rec loop (i : Nat) (acc : List (List WireCard)) : List (List WireCard) :=
-    if i ≥ bs.size then
-      acc
-    else
-      match decodeVarint bs i with
-      | none => acc
-      | some (key, j) =>
-        let f := key >>> 3
-        let wireType := key &&& 7
-        if f == fieldNum && wireType == 2 then
-          match extractSubmessage bs j with
-          | some (payload, endIdx) =>
-            let pile := decodeCardsRepeated payload 1
-            loop endIdx (acc ++ [pile])
-          | none => acc
-        else
-          match skipField bs j wireType with
-          | some endIdx => loop endIdx acc
-          | none => acc
-  loop 0 []
+def decodePilesRepeated (bs : ByteArray) (fieldNum : UInt64) : List (List WireCard) :=
+  decodeRepeated bs fieldNum fun payload => some (decodeCardsRepeated payload 1)
 
 structure WirePlayerState where
   hand : List WireCard
@@ -210,16 +171,18 @@ def wireToState (w : WireGameState) : Option WireState :=
       let currentPlayer : Fin stdRules.numPlayers := ⟨w.currentPlayer, hcur⟩
       let playerIdx (p : Fin stdRules.numPlayers) : Fin w.players.length :=
         ⟨p.val, Nat.lt_of_lt_of_eq p.isLt hlen.symm⟩
-      let scratch0 ← listToVector (w.players.get (playerIdx ⟨0, by unfold stdRules; decide⟩)).scratchPiles
-      let scratch1 ← listToVector (w.players.get (playerIdx ⟨1, by unfold stdRules; decide⟩)).scratchPiles
+      let playerScratchPiles ←
+        (List.finRange stdRules.numPlayers).foldlM
+          (init := fun _ => emptyPiles stdRules)
+          fun seatScratch p => do
+            let v ← listToVector (w.players.get (playerIdx p)).scratchPiles
+            return fun q => if q == p then v else seatScratch q
       pure {
         playedCards := playedCards
         drawPile := w.drawPile
         playerHand := fun p => (w.players.get (playerIdx p)).hand
         playerDeck := fun p => (w.players.get (playerIdx p)).playerDeck
-        playerScratchPiles := fun
-          | ⟨0, _⟩ => scratch0
-          | ⟨1, _⟩ => scratch1
+        playerScratchPiles
         discardPile := w.discardPile
         currentPlayer := currentPlayer
         rng := rng
@@ -305,28 +268,8 @@ def decodeMove (bs : ByteArray) : Option WireMove := do
 def encodeTurn (turn : List WireMove) : ByteArray :=
   turn.foldl (fun acc m => bytesAppend acc (encodeSubmessage 1 (encodeMove m))) ByteArray.empty
 
-partial def decodeMovesRepeated (bs : ByteArray) : List WireMove :=
-  let rec loop (i : Nat) (acc : List WireMove) : List WireMove :=
-    if i ≥ bs.size then
-      acc
-    else
-      match decodeVarint bs i with
-      | none => acc
-      | some (key, j) =>
-        let f := key >>> 3
-        let wireType := key &&& 7
-        if f == 1 && wireType == 2 then
-          match extractSubmessage bs j with
-          | some (payload, endIdx) =>
-            match decodeMove payload with
-            | some m => loop endIdx (acc ++ [m])
-            | none => acc
-          | none => acc
-        else
-          match skipField bs j wireType with
-          | some endIdx => loop endIdx acc
-          | none => acc
-  loop 0 []
+def decodeMovesRepeated (bs : ByteArray) : List WireMove :=
+  decodeRepeated bs 1 decodeMove
 
 def decodeTurn (bs : ByteArray) : List WireMove :=
   decodeMovesRepeated bs
@@ -334,25 +277,7 @@ def decodeTurn (bs : ByteArray) : List WireMove :=
 def encodeTurnsField (turns : List (List WireMove)) : ByteArray :=
   turns.foldl (fun acc turn => bytesAppend acc (encodeSubmessage 2 (encodeTurn turn))) ByteArray.empty
 
-partial def decodeTurnsRepeated (bs : ByteArray) : List (List WireMove) :=
-  let rec loop (i : Nat) (acc : List (List WireMove)) : List (List WireMove) :=
-    if i ≥ bs.size then
-      acc
-    else
-      match decodeVarint bs i with
-      | none => acc
-      | some (key, j) =>
-        let f := key >>> 3
-        let wireType := key &&& 7
-        if f == 2 && wireType == 2 then
-          match extractSubmessage bs j with
-          | some (payload, endIdx) =>
-            loop endIdx (acc ++ [decodeTurn payload])
-          | none => acc
-        else
-          match skipField bs j wireType with
-          | some endIdx => loop endIdx acc
-          | none => acc
-  loop 0 []
+def decodeTurnsRepeated (bs : ByteArray) : List (List WireMove) :=
+  decodeRepeated bs 2 fun payload => some (decodeTurn payload)
 
 end Wire.Codec

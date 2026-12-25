@@ -58,39 +58,47 @@ def decodeApplyTurnRequest (bs : ByteArray) : Option (WireState × WireTurn) := 
   let turn ← turn?
   if turn.isEmpty then none else pure (st, turn)
 
-partial def decodeRequest (bs : ByteArray) : Request :=
-  let rec loop (i : Nat) (found : Request) : Request :=
-    if i >= bs.size then
-      found
+partial def decodeRequestBody (found : Request) : Decoder Request := do
+  let bs ← readThe ByteArray
+  let i ← get
+  if i ≥ bs.size then
+    return found
+  match decodeVarint bs i with
+  | none => return found
+  | some (key, j) =>
+    let fieldNum := key >>> 3
+    let wireType := key &&& 7
+    if wireType == 2 then
+      match extractSubmessage bs j with
+      | none => return found
+      | some (payload, endIdx) =>
+        set endIdx
+        let next :=
+          if fieldNum == 1 then Request.ping
+          else if fieldNum == 2 then Request.gameRules
+          else if fieldNum == 3 then
+            match decodeNewGameSeed payload with
+            | some seed => Request.newGame seed
+            | none => found
+          else if fieldNum == 4 then
+            match decodeApplyTurnRequest payload with
+            | some (st, turn) => Request.applyTurn st turn
+            | none => found
+          else found
+        decodeRequestBody next
     else
-      match decodeVarint bs i with
-      | none => found
-      | some (key, j) =>
-        let fieldNum := key >>> 3
-        let wireType := key &&& 7
-        if wireType == 2 then
-          match extractSubmessage bs j with
-          | some (payload, endIdx) =>
-            let next :=
-              if fieldNum == 1 then Request.ping
-              else if fieldNum == 2 then Request.gameRules
-              else if fieldNum == 3 then
-                match decodeNewGameSeed payload with
-                | some seed => Request.newGame seed
-                | none => found
-              else if fieldNum == 4 then
-                match decodeApplyTurnRequest payload with
-                | some (st, turn) => Request.applyTurn st turn
-                | none => found
-              else
-                found
-            loop endIdx next
-          | none => found
-        else
-          match skipField bs j wireType with
-          | some endIdx => loop endIdx found
-          | none => found
-  loop 0 Request.unknown
+      match skipField bs j wireType with
+      | none => return found
+      | some endIdx =>
+        set endIdx
+        decodeRequestBody found
+
+def decodeRequest (bs : ByteArray) : Request :=
+  Decoder.runOption bs 0 (decodeRequestBody Request.unknown) |>.getD Request.unknown
+
+structure EngineError where
+  code : String
+  message : String
 
 def encodeGameStateReply (st : WireState) : ByteArray :=
   let body :=
@@ -109,23 +117,28 @@ def encodeResponse (resp : Response) : ByteArray :=
   | .error code msg =>
     encodeSubmessage 3 (encodeStringField 1 code ++ encodeStringField 2 msg)
 
-def handleRequest (req : Request) : Response :=
+def handle (req : Request) : Except EngineError Response :=
   match req with
-  | .ping => .ping "pong"
+  | .ping => .ok (.ping "pong")
   | .gameRules =>
-    .gameRules
+    .ok (.gameRules
       (UInt32.ofNat stdRules.maxCardNumber,
         UInt32.ofNat stdRules.maxPiles,
         UInt32.ofNat stdRules.maxHandSize,
         UInt32.ofNat stdRules.numPlayers,
-        UInt32.ofNat stdRules.maxPlayerDeckSize)
+        UInt32.ofNat stdRules.maxPlayerDeckSize))
   | .newGame seed =>
     let st := Game.State.beginTurn (Game.newGame stdRules seed)
-    .gameState st
+    .ok (.gameState st)
   | .applyTurn st turn =>
-    match Game.State.runTurn st turn with
-    | none => .error "illegal_turn" "turn is not legal in this state"
-    | some st' => .gameState st'
-  | .unknown => .error "bad_request" "unrecognized or empty request"
+    match Game.State.runTurnE st turn with
+    | .ok st' => .ok (.gameState st')
+    | .error err => .error { code := "illegal_turn", message := MoveError.message err }
+  | .unknown => .error { code := "bad_request", message := "unrecognized or empty request" }
+
+def handleRequest (req : Request) : Response :=
+  match handle req with
+  | .ok resp => resp
+  | .error e => .error e.code e.message
 
 end FlipBo.Proto

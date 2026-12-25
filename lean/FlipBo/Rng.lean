@@ -5,6 +5,19 @@ class Rng (ρ : Type u) where
   step : ρ → ρ
   nextNat : ρ → (bound : Nat) → 0 < bound → Nat × ρ
 
+/-- State monad threading an RNG of type `ρ` -/
+abbrev RngM (ρ : Type) := StateM ρ
+
+namespace Rng
+
+variable {ρ : Type} [Rng ρ]
+
+/-- Monadic `nextNat`: uniform value in `0 … bound - 1` -/
+def nextNatM (bound : Nat) (h : 0 < bound) : RngM ρ Nat :=
+  modifyGet fun rng => nextNat rng bound h
+
+end Rng
+
 /-- pure linear congruential generator -/
 structure Lcg where
   seed : Nat

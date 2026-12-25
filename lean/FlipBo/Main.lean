@@ -13,15 +13,27 @@ inductive ParseError where
   | unknownArg (s : String)
   | invalidPort (s : String)
 
-partial def parseServe (args : List String) (port : UInt16) : Except ParseError UInt16 :=
+def ParseError.message : ParseError → String
+  | .missingPortValue => usage
+  | .unknownArg unknown => s!"unknown argument: {unknown}\n{usage}"
+  | .invalidPort p => s!"invalid port: {p}"
+
+abbrev ParseM := StateT UInt16 (Except ParseError)
+
+partial def parseServe (args : List String) : ParseM Unit :=
   match args with
-  | [] => .ok port
-  | "--port" :: p :: rest =>
+  | [] => pure ()
+  | "--port" :: p :: rest => do
     match p.toNat? with
-    | some n => parseServe rest (UInt16.ofNat n)
-    | none => .error (.invalidPort p)
-  | "--port" :: [] => .error .missingPortValue
-  | unknown :: _ => .error (.unknownArg unknown)
+    | some n => set (UInt16.ofNat n); parseServe rest
+    | none => throw (ParseError.invalidPort p)
+  | "--port" :: [] => throw ParseError.missingPortValue
+  | unknown :: _ => throw (ParseError.unknownArg unknown)
+
+def parseServeArgs (args : List String) : Except ParseError UInt16 :=
+  match (parseServe args).run 0 with
+  | .ok (_, port) => .ok port
+  | .error e => .error e
 
 end FlipBo
 
@@ -29,16 +41,9 @@ open FlipBo in
 def main (args : List String) : IO UInt32 := do
   match args with
   | "serve" :: rest =>
-    match parseServe rest 0 with
-    | .error (.unknownArg unknown) =>
-      IO.eprintln s!"unknown argument: {unknown}"
-      IO.eprintln usage
-      return 1
-    | .error (.invalidPort p) =>
-      IO.eprintln s!"invalid port: {p}"
-      return 1
-    | .error .missingPortValue =>
-      IO.eprintln usage
+    match parseServeArgs rest with
+    | .error e =>
+      IO.eprintln e.message
       return 1
     | .ok port =>
       runServer port

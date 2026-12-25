@@ -25,48 +25,73 @@ def bytesBE (n : UInt32) : ByteArray :=
     n.toUInt8
   ]
 
-partial def readUntil (client : TCP.Socket.Client) (want : Nat) (acc : ByteArray) : Async (Option ByteArray) := do
-  if acc.size ≥ want then
-    return some acc
-  let chunk ← client.recv? 4096
-  match chunk with
-  | none => return none
+/-! `ConnM` keeps unread bytes in state; disconnect or malformed input becomes `failure`. -/
+
+abbrev ConnM := ReaderT TCP.Socket.Client (StateT ByteArray (OptionT Async))
+
+namespace ConnM
+
+def failure : ConnM α :=
+  ReaderT.mk fun _ => StateT.mk fun _ => OptionT.mk (pure none)
+
+def lift (act : Async α) : ConnM α :=
+  OptionT.lift act
+
+def readChunk (maxBytes : Nat) : ConnM ByteArray := do
+  let client ← readThe TCP.Socket.Client
+  match (← lift (client.recv? (UInt64.ofNat maxBytes))) with
+  | none => failure
   | some bytes =>
     if bytes.size == 0 then
-      return none
-    readUntil client want (acc ++ bytes)
+      failure
+    else
+      return bytes
 
-/-- Read one frame starting from already-buffered bytes `buf`.
-Returns the payload and any bytes received past the end of the frame. -/
-def readFrame (client : TCP.Socket.Client) (buf : ByteArray) : Async (Option (ByteArray × ByteArray)) := do
-  match (← readUntil client 4 buf) with
-  | none => return none
-  | some hdr =>
-    let len := (uint32BE hdr 0).toNat
-    if len == 0 || len > maxFrameSize then
-      return none
-    let total := 4 + len
-    match (← readUntil client total hdr) with
-    | none => return none
-    | some full => return some (full.extract 4 total, full.extract total full.size)
+partial def readUntil (want : Nat) : ConnM Unit := do
+  let buf ← get
+  if buf.size ≥ want then
+    return ()
+  let chunk ← readChunk 4096
+  set (buf ++ chunk)
+  readUntil want
 
-def writeFrame (client : TCP.Socket.Client) (payload : ByteArray) : Async Unit := do
+def readFrame : ConnM ByteArray := do
+  readUntil 4
+  let buf ← get
+  let len := (uint32BE buf 0).toNat
+  if len == 0 || len > maxFrameSize then
+    failure
+  let total := 4 + len
+  readUntil total
+  let full ← get
+  let payload := full.extract 4 total
+  let rest := full.extract total full.size
+  set rest
+  return payload
+
+def writeFrame (payload : ByteArray) : ConnM Unit := do
+  let client ← readThe TCP.Socket.Client
   let hdr := bytesBE (UInt32.ofNat payload.size)
-  client.send (hdr ++ payload)
+  lift (client.send (hdr ++ payload))
 
-partial def serveFrames (client : TCP.Socket.Client) (buf : ByteArray) : Async Unit := do
-  match (← readFrame client buf) with
+partial def serveLoop : ConnM Unit := do
+  let payload ← readFrame
+  let req := decodeRequest payload
+  let resp := handleRequest req
+  writeFrame (encodeResponse resp)
+  serveLoop
+
+def run (client : TCP.Socket.Client) (act : ConnM Unit) : Async Unit := do
+  match ← OptionT.run (StateT.run (ReaderT.run act client) ByteArray.empty) with
   | none => pure ()
-  | some (payload, rest) =>
-    let req := decodeRequest payload
-    let resp := handleRequest req
-    writeFrame client (encodeResponse resp)
-    serveFrames client rest
+  | some _ => pure ()
+
+end ConnM
 
 /-- Handle framed requests until the client disconnects or sends a malformed frame. -/
 def serveClient (client : TCP.Socket.Client) : Async Unit := do
   try
-    serveFrames client ByteArray.empty
+    ConnM.run client ConnM.serveLoop
   catch _ =>
     pure ()
   TCP.Socket.Client.shutdown client
