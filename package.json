@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "build:lean": "lake -d lean build",
+    "build": "pnpm build:lean",
     "engine": "lake -d lean exe flip-bo-engine serve",
     "test:lean": "pnpm build:lean && lake -d lean exe flip-bo-tests",
     "test:proto": "buf lint && pnpm --filter @flip-bo/engine-node test",
@@ -12,8 +13,8 @@
     "lint:check": "bash scripts/lint.sh check",
     "install:pre-commit": "bash scripts/install-pre-commit.sh",
     "check": "nix flake check --all-systems",
-    "dev": "pnpm --filter web dev",
-    "dev:all": "concurrently -k \"pnpm engine\" \"pnpm dev\""
+    "demo": "pnpm --filter web dev",
+    "dev": "pnpm build && concurrently -k \"pnpm engine\" \"pnpm demo\""
   },
   "devDependencies": {
     "@flip-bo/engine-node": "workspace:*",

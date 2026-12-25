@@ -32,8 +32,14 @@
             buf
             shellcheck
             shfmt
+            (writeShellScriptBin "build" ''
+              exec pnpm build
+            '')
             (writeShellScriptBin "dev" ''
               exec pnpm dev
+            '')
+            (writeShellScriptBin "demo" ''
+              exec pnpm demo
             '')
             (writeShellScriptBin "test" ''
               exec pnpm test
@@ -52,6 +58,7 @@
           test -f ${src}/proto/flip_bo/rules/v1/rules.proto
           grep -q 'message GameState' ${src}/proto/flip_bo/rules/v1/rules.proto
           grep -q 'GameStateReply' ${src}/proto/flip_bo/engine/v1/engine.proto
+          grep -q 'ApplyMoveRequest' ${src}/proto/flip_bo/engine/v1/engine.proto
           test -f ${src}/buf.yaml
           mkdir -p $out
           echo ok > $out/done
