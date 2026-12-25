@@ -21,9 +21,9 @@ source "${root}/scripts/lib/repo-root.sh"
 cd "$root"
 
 if [[ "$mode" == "write" ]]; then
-  pnpm exec prettier --write .
+  git_worktree_paths_z "$root" | xargs -0 -r pnpm exec prettier --write --ignore-unknown --
 else
-  pnpm exec prettier --check .
+  git_worktree_paths_z "$root" | xargs -0 -r pnpm exec prettier --check --ignore-unknown --
 fi
 
 mapfile -t shell_scripts < <(shell_script_paths "$root")
