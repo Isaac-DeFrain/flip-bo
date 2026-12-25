@@ -16,6 +16,14 @@
   text-shadow: 0 4px 0 var(--color-shadow);
 }
 
+.titleLetter {
+  display: inline-block;
+}
+
+.titleLetterL {
+  position: relative;
+}
+
 .start {
   font-size: 16px;
   line-height: 1.6;
