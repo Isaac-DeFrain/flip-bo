@@ -14,9 +14,7 @@ import {
   type CardDropTarget,
   type CardSpendSource,
 } from '@/lib/cardDrag';
-import { GAME_MAX_PILES } from '@/lib/gameConstants';
 import { canInteractAsViewer, winnerSeat } from '@/lib/gameUi';
-import { padScratchPiles } from '@/lib/scratchPiles';
 import type { BoardSnapshot, PilePublic, PlayerRowState, UiCard, UiMove } from '@/lib/uiTypes';
 
 import styles from './BoardLayout.module.css';
@@ -98,7 +96,6 @@ function PlayerRow({
   drag?: CardDragHandlers;
   scratchDrop?: (scratchIndex: number) => DropHandlers;
 }) {
-  const scratchPiles = padScratchPiles(row.scratchPiles);
   const hand =
     hideHands || row.hand.kind === 'hidden'
       ? {
@@ -119,8 +116,7 @@ function PlayerRow({
       </div>
       <div className={styles.scratchArea} aria-label="Scratch piles">
         <div className={styles.scratchStacks}>
-          {Array.from({ length: GAME_MAX_PILES }, (_, scratchIndex) => {
-            const scratchCards = scratchPiles[scratchIndex] ?? [];
+          {row.scratchPiles.map((scratchCards, scratchIndex) => {
             return (
               <div
                 key={`scratch-${row.seat}-${scratchIndex}`}

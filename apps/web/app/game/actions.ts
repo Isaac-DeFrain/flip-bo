@@ -1,23 +1,17 @@
 'use server';
 
-import { applyMove, fetchGameRules, newGame } from '@flip-bo/engine-node';
+import { create } from '@bufbuild/protobuf';
+import { applyMove, fetchGameRules, newGame, RulesSchema } from '@flip-bo/engine-node';
 import { notFound, redirect } from 'next/navigation';
 
 import type { GameConfig, ViewerSeat } from '@/lib/gameConfig';
-import { rulesSnapshotEqual } from '@/lib/gameConfig';
+import { invalidConfigField, NUM_PLAYERS } from '@/lib/gameConfig';
 import { getEngineSupervisor } from '@/lib/engine';
 import { getStoredGame, setStoredGame, withGame, type StoredGame } from '@/lib/gameStore';
 import { pickLegalMove } from '@/lib/gameUi';
 import { uiMoveFromProto, uiMoveToProto } from '@/lib/moveBridge';
 import type { BoardSnapshot, UiMove } from '@/lib/uiTypes';
 import { boardViewFromReply } from '@/lib/viewModel';
-
-export type StartGameConfigInput = {
-  maxCardNumber: number;
-  maxPiles: number;
-  maxHandSize: number;
-  maxPlayerDeckSize: number;
-};
 
 function viewerSeatFromState(currentPlayer: number): ViewerSeat {
   const seat = currentPlayer + 1;
@@ -56,7 +50,7 @@ export type StartGameActionState = {
   error?: string;
 };
 
-function parseStartGameConfig(formData: FormData): StartGameConfigInput {
+function parseStartGameConfig(formData: FormData): GameConfig {
   return {
     maxCardNumber: Number(formData.get('maxCardNumber')),
     maxPiles: Number(formData.get('maxPiles')),
@@ -66,38 +60,17 @@ function parseStartGameConfig(formData: FormData): StartGameConfigInput {
 }
 
 async function createGameFromConfig(
-  input: StartGameConfigInput,
+  input: GameConfig,
 ): Promise<{ error: string } | { id: string; viewerSeat: ViewerSeat }> {
+  const invalidField = invalidConfigField(input);
+  if (invalidField) {
+    return { error: `Invalid ${invalidField}.` };
+  }
+
+  const rules = create(RulesSchema, { ...input, numPlayers: NUM_PLAYERS });
   const addr = await getEngineSupervisor().addr();
-  const engineRules = await fetchGameRules(addr);
-
-  if (!engineRules) {
-    return { error: 'Could not load rules from engine.' };
-  }
-
-  const configRules = {
-    maxCardNumber: input.maxCardNumber,
-    maxPiles: input.maxPiles,
-    maxHandSize: input.maxHandSize,
-    maxPlayerDeckSize: input.maxPlayerDeckSize,
-  };
-
-  const engineSnapshot = {
-    maxCardNumber: engineRules.maxCardNumber,
-    maxPiles: engineRules.maxPiles,
-    maxHandSize: engineRules.maxHandSize,
-    maxPlayerDeckSize: engineRules.maxPlayerDeckSize,
-  };
-
-  if (!rulesSnapshotEqual(configRules, engineSnapshot)) {
-    return {
-      error:
-        'These rule values are not supported by the engine build yet. Restore engine defaults to play.',
-    };
-  }
-
   const seed = BigInt(Date.now());
-  const result = await newGame(addr, seed);
+  const result = await newGame(addr, seed, rules);
   if (!result.ok || !result.reply.state) {
     return {
       error: result.ok ? 'missing_state' : `${result.code}: ${result.message}`,
@@ -123,7 +96,7 @@ export async function startGameWithConfigAction(
   redirect(`/game/${created.id}`);
 }
 
-export async function startGameWithConfig(input: StartGameConfigInput): Promise<never> {
+export async function startGameWithConfig(input: GameConfig): Promise<never> {
   const created = await createGameFromConfig(input);
   if ('error' in created) {
     throw new Error(created.error);

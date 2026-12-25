@@ -55,14 +55,13 @@ export function formatConfigValue(id: ConfigRowId, config: GameConfig): string {
   return String(config[id]);
 }
 
-export function rulesSnapshotEqual(
-  a: Pick<GameConfig, 'maxCardNumber' | 'maxPiles' | 'maxHandSize' | 'maxPlayerDeckSize'>,
-  b: Pick<GameConfig, 'maxCardNumber' | 'maxPiles' | 'maxHandSize' | 'maxPlayerDeckSize'>,
-): boolean {
+/** First field that is not an integer within `CONFIG_LIMITS`, or `null` when all are valid. */
+export function invalidConfigField(config: GameConfig): keyof GameConfig | null {
+  const keys = Object.keys(CONFIG_LIMITS) as (keyof GameConfig)[];
   return (
-    a.maxCardNumber === b.maxCardNumber &&
-    a.maxPiles === b.maxPiles &&
-    a.maxHandSize === b.maxHandSize &&
-    a.maxPlayerDeckSize === b.maxPlayerDeckSize
+    keys.find((key) => {
+      const value = config[key];
+      return !Number.isInteger(value) || clampConfigField(key, value) !== value;
+    }) ?? null
   );
 }

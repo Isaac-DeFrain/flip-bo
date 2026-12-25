@@ -43,8 +43,8 @@ export function GameConfigMenu({ engineDefaults }: GameConfigMenuProps) {
 
   useEffect(() => {
     // Client-only: merge engine defaults with saved local preferences.
-    setConfig(loadGameConfig(engineDefaults));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is unavailable on the server
+    setConfig(loadGameConfig(engineDefaults));
   }, [engineDefaults]);
 
   const updateConfig = useCallback((next: GameConfig) => {

@@ -15,8 +15,8 @@ export type PlayerRowState = {
   seat: number;
   hand: UiHand;
   playerDeck: { top?: UiCard; count: number };
+  /** One entry per scratch slot (`rules.maxPiles`), empty slots included. */
   scratchPiles: UiCard[][];
-  scratchSlotCount: number;
 };
 
 export type PilePublic = {

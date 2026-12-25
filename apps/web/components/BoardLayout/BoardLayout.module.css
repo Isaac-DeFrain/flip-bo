@@ -4,7 +4,7 @@
   --card-width: 48px;
   --board-table-pile-gap: 10px;
   --board-scratch-pile-gap: calc(var(--board-table-pile-gap) / 2);
-  /* 4 scratch slots + 3 gaps (GAME_MAX_PILES) */
+  /* 4 scratch slots + 3 gaps (CONFIG_LIMITS.maxPiles.max) */
   --board-scratch-col: calc(4 * var(--card-width) + 3 * var(--board-scratch-pile-gap));
 
   position: relative;
