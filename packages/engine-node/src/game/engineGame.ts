@@ -3,10 +3,11 @@ import { create } from '@bufbuild/protobuf';
 import { callEngine } from '../client.js';
 import {
   ApplyMoveRequestSchema,
+  GameRulesRequestSchema,
   NewGameRequestSchema,
   RequestSchema,
 } from '../gen/flip_bo/engine/v1/engine_pb.js';
-import type { GameState } from '../gen/flip_bo/rules/v1/rules_pb.js';
+import type { GameState, Rules } from '../gen/flip_bo/rules/v1/rules_pb.js';
 import type { GameStateReply } from '../gen/flip_bo/engine/v1/engine_pb.js';
 import type { Move } from '../gen/flip_bo/rules/v1/rules_pb.js';
 
@@ -26,11 +27,30 @@ function parseGameReply(response: Awaited<ReturnType<typeof callEngine>>): Engin
       message: response.payload.value.message,
     };
   }
+
   return {
     ok: false,
     code: 'unexpected_response',
     message: response.payload.case ?? 'unknown',
   };
+}
+
+export async function fetchGameRules(addr: string): Promise<Rules | null> {
+  const response = await callEngine(
+    create(RequestSchema, {
+      payload: {
+        case: 'gameRules',
+        value: create(GameRulesRequestSchema),
+      },
+    }),
+    { addr },
+  );
+
+  if (response.payload.case === 'gameRules' && response.payload.value.rules) {
+    return response.payload.value.rules;
+  }
+
+  return null;
 }
 
 export async function newGame(addr: string, seed: bigint): Promise<EngineGameResult> {

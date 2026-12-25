@@ -2,6 +2,7 @@ export { callEngine, connectEngine, type EngineConnection } from './client.js';
 export { createEngineSupervisor, type EngineSupervisor } from './engineSupervisor.js';
 export {
   applyMove,
+  fetchGameRules,
   newGame,
   type EngineGameErr,
   type EngineGameOk,
@@ -64,4 +65,6 @@ export {
   CardSign,
   GameStateSchema,
   MoveSchema,
+  RulesSchema,
 } from './gen/flip_bo/rules/v1/rules_pb.js';
+export type { Rules } from './gen/flip_bo/rules/v1/rules_pb.js';

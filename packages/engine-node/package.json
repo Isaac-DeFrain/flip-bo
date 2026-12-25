@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./engine_pb": "./src/gen/flip_bo/engine/v1/engine_pb.ts",
+    "./rules_pb": "./src/gen/flip_bo/rules/v1/rules_pb.ts"
   },
   "scripts": {
     "generate": "cd ../.. && PATH=\"$(pwd)/packages/engine-node/node_modules/.bin:$PATH\" buf generate",

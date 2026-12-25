@@ -228,22 +228,26 @@ def decodeDiscardPayload (bs : ByteArray) : Option WireMove := do
   else
     none
 
+structure PlayCardAcc where
+  pile : Nat
+  card : Option WireCard
+
+/-- `pile` defaults to `0`: proto3 omits zero-valued scalars on the wire. -/
 def decodePlayCardPayload (bs : ByteArray) : Option WireMove := do
-  let (pile?, card?) ← foldFields bs 0 bs.size (none, none) fun (pile?, card?) fieldNum wireType payload =>
-    if fieldNum == 1 then
+  let acc ← foldFields bs 0 bs.size ({ pile := 0, card := none } : PlayCardAcc) fun acc fieldNum wireType payload =>
+    if fieldNum == 1 && wireType == 0 then
       do
         let n ← varintPayloadToUInt32 payload
-        pure (some n.toNat, card?)
+        pure { acc with pile := n.toNat }
     else if fieldNum == 2 && wireType == 2 then
       do
         let c ← decodeCard payload
-        pure (pile?, some c)
+        pure { acc with card := some c }
     else
-      pure (pile?, card?)
-  let pile ← pile?
-  let card ← card?
-  if h : pile < stdRules.maxPiles then
-    pure (.playCard ⟨pile, h⟩ card)
+      pure acc
+  let card ← acc.card
+  if h : acc.pile < stdRules.maxPiles then
+    pure (.playCard ⟨acc.pile, h⟩ card)
   else
     none
 

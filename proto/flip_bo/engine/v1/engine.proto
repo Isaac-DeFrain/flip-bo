@@ -10,6 +10,7 @@ message GameRulesRequest {}
 
 message NewGameRequest {
   uint64 seed = 1;
+  flip_bo.rules.v1.Rules rules = 2;
 }
 
 message ApplyTurnRequest {

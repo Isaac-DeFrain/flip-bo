@@ -72,6 +72,26 @@ def pileTop {rules} (pile : List (Card rules)) : Option (Card rules) :=
 def playerDeckTop {rules} (deck : List (Card rules)) : Option (Card rules) :=
   pileTop deck
 
+/-- Lower rank opens: smaller face value, then `Neg` before `Pos`, then lower seat index. -/
+def deckTopFirstPlayerRank {rules} (c : Card rules) : Nat :=
+  c.natNumber * 2 + (match c.sign with | .Neg => 0 | .Pos => 1)
+
+def openingCurrentPlayer {rules} (playerDeck : Player rules.numPlayers → List (Card rules)) :
+    Player rules.numPlayers :=
+  let numPos := rules.numPlayers_pos
+  (List.finRange rules.numPlayers).foldl (init := (⟨0, numPos⟩ : Player rules.numPlayers)) fun best p =>
+    match playerDeckTop (playerDeck best), playerDeckTop (playerDeck p) with
+    | none, none => best
+    | none, some _ => p
+    | some _, none => best
+    | some topBest, some topP =>
+      let rankBest := deckTopFirstPlayerRank topBest
+      let rankP := deckTopFirstPlayerRank topP
+      if rankP < rankBest then p
+      else if rankP > rankBest then best
+      else if p.val < best.val then p
+      else best
+
 /-- Information every player may see about one seat. -/
 structure PlayerPublicInfo (rules : Rules) where
   deckTop : Option (Card rules)
