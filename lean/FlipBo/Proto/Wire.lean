@@ -13,57 +13,22 @@ open Wire.Format
 
 abbrev WireState := Wire.Codec.WireState
 abbrev WireMove := Wire.Codec.WireMove
-abbrev WireTurn := List WireMove
+abbrev WireTurn (rules : Rules) := List (WireMove rules)
 abbrev WireCard := Wire.Codec.WireCard
-
-def encodeRules (maxCardNumber maxPiles maxHandSize numPlayers maxPlayerDeckSize : UInt32) : ByteArray :=
-  encodeUInt32Field 1 maxCardNumber ++
-    encodeUInt32Field 2 maxPiles ++
-    encodeUInt32Field 3 maxHandSize ++
-    encodeUInt32Field 4 numPlayers ++
-    encodeUInt32Field 5 maxPlayerDeckSize
-
-abbrev RulesTuple := UInt32 × UInt32 × UInt32 × UInt32 × UInt32
 
 inductive Request where
   | ping
   | gameRules
   | newGame (seed : Nat) (rules : Option RulesTuple)
-  | applyTurn (state : WireState) (turn : WireTurn)
-  | applyMove (state : WireState) (move : WireMove)
+  | applyTurn {rules : Rules} (state : WireState rules) (turn : WireTurn rules)
+  | applyMove {rules : Rules} (state : WireState rules) (move : WireMove rules)
   | unknown
 
 inductive Response where
   | ping (message : String)
-  | gameRules (rules : UInt32 × UInt32 × UInt32 × UInt32 × UInt32)
-  | gameState (state : WireState)
+  | gameRules (rules : RulesTuple)
+  | gameState {rules : Rules} (state : WireState rules)
   | error (code message : String)
-
-def decodeRulesMessage (bs : ByteArray) : Option RulesTuple := do
-  let (maxCardNumber, maxPiles, maxHandSize, numPlayers, maxPlayerDeckSize) ←
-    foldFields bs 0 bs.size (0, 0, 0, 0, 0) fun
-      (maxCardNumber, maxPiles, maxHandSize, numPlayers, maxPlayerDeckSize) fieldNum _ payload =>
-      if fieldNum == 1 then do
-        let n ← varintPayloadToUInt32 payload
-        pure (n, maxPiles, maxHandSize, numPlayers, maxPlayerDeckSize)
-      else if fieldNum == 2 then do
-        let n ← varintPayloadToUInt32 payload
-        pure (maxCardNumber, n, maxHandSize, numPlayers, maxPlayerDeckSize)
-      else if fieldNum == 3 then do
-        let n ← varintPayloadToUInt32 payload
-        pure (maxCardNumber, maxPiles, n, numPlayers, maxPlayerDeckSize)
-      else if fieldNum == 4 then do
-        let n ← varintPayloadToUInt32 payload
-        pure (maxCardNumber, maxPiles, maxHandSize, n, maxPlayerDeckSize)
-      else if fieldNum == 5 then do
-        let n ← varintPayloadToUInt32 payload
-        pure (maxCardNumber, maxPiles, maxHandSize, numPlayers, n)
-      else
-        pure (maxCardNumber, maxPiles, maxHandSize, numPlayers, maxPlayerDeckSize)
-  if maxCardNumber == 0 && maxPiles == 0 && maxHandSize == 0 && numPlayers == 0 && maxPlayerDeckSize == 0 then
-    none
-  else
-    pure (maxCardNumber, maxPiles, maxHandSize, numPlayers, maxPlayerDeckSize)
 
 def decodeNewGameRequest (bs : ByteArray) : Option (Nat × Option RulesTuple) := do
   let (seed, rules?) ←
@@ -77,31 +42,31 @@ def decodeNewGameRequest (bs : ByteArray) : Option (Nat × Option RulesTuple) :=
         pure (seed, rules?)
   pure (seed, rules?)
 
-def decodeApplyMoveRequest (bs : ByteArray) : Option (WireState × WireMove) := do
-  let (state?, move?) : Option WireState × Option WireMove ←
-    foldFields bs 0 bs.size (none, none) fun (state?, move?) fieldNum wireType payload =>
+/-- Raw `(state, second field)` payloads; the state's rules are needed to decode the second field. -/
+def splitStateRequest (bs : ByteArray) : Option (ByteArray × ByteArray) := do
+  let (state?, rest?) : Option ByteArray × Option ByteArray ←
+    foldFields bs 0 bs.size (none, none) fun (state?, rest?) fieldNum wireType payload =>
       if fieldNum == 1 && wireType == 2 then
-        pure (decodeGameStateFull payload, move?)
+        pure (some payload, rest?)
       else if fieldNum == 2 && wireType == 2 then
-        pure (state?, decodeMove payload)
+        pure (state?, some payload)
       else
-        pure (state?, move?)
-  let st ← state?
-  let move ← move?
-  pure (st, move)
+        pure (state?, rest?)
+  pure (← state?, ← rest?)
 
-def decodeApplyTurnRequest (bs : ByteArray) : Option (WireState × WireTurn) := do
-  let (state?, turn?) : Option WireState × Option WireTurn ←
-    foldFields bs 0 bs.size (none, none) fun (state?, turn?) fieldNum wireType payload =>
-      if fieldNum == 1 && wireType == 2 then
-        pure (decodeGameStateFull payload, turn?)
-      else if fieldNum == 2 && wireType == 2 then
-        pure (state?, some (decodeTurn payload))
-      else
-        pure (state?, turn?)
-  let st ← state?
-  let turn ← turn?
-  if turn.isEmpty then none else pure (st, turn)
+def decodeApplyMoveRequest (bs : ByteArray) :
+    Option ((rules : Rules) × WireState rules × WireMove rules) := do
+  let (statePayload, movePayload) ← splitStateRequest bs
+  let ⟨rules, st⟩ ← decodeGameStateFull statePayload
+  let move ← decodeMove rules movePayload
+  pure ⟨rules, st, move⟩
+
+def decodeApplyTurnRequest (bs : ByteArray) :
+    Option ((rules : Rules) × WireState rules × WireTurn rules) := do
+  let (statePayload, turnPayload) ← splitStateRequest bs
+  let ⟨rules, st⟩ ← decodeGameStateFull statePayload
+  let turn := decodeTurn rules turnPayload
+  if turn.isEmpty then none else pure ⟨rules, st, turn⟩
 
 partial def decodeRequestBody (found : Request) : Decoder Request := do
   let bs ← readThe ByteArray
@@ -127,11 +92,11 @@ partial def decodeRequestBody (found : Request) : Decoder Request := do
             | none => found
           else if fieldNum == 4 then
             match decodeApplyTurnRequest payload with
-            | some (st, turn) => Request.applyTurn st turn
+            | some ⟨_, st, turn⟩ => Request.applyTurn st turn
             | none => found
           else if fieldNum == 5 then
             match decodeApplyMoveRequest payload with
-            | some (st, move) => Request.applyMove st move
+            | some ⟨_, st, move⟩ => Request.applyMove st move
             | none => found
           else found
         decodeRequestBody next
@@ -149,28 +114,16 @@ structure EngineError where
   code : String
   message : String
 
-def rulesMatchStdRules (t : RulesTuple) : Bool :=
-  let maxCardNumber := t.1.toNat
-  let maxPiles := t.2.1.toNat
-  let maxHandSize := t.2.2.1.toNat
-  let numPlayers := t.2.2.2.1.toNat
-  let maxPlayerDeckSize := t.2.2.2.2.toNat
-  maxCardNumber == stdRules.maxCardNumber &&
-    maxPiles == stdRules.maxPiles &&
-    maxHandSize == stdRules.maxHandSize &&
-    numPlayers == stdRules.numPlayers &&
-    maxPlayerDeckSize == stdRules.maxPlayerDeckSize
-
-def validateNewGameRules (rules? : Option RulesTuple) : Except EngineError Unit :=
+/-- Omitted rules mean `stdRules`; sent rules must pass `Rules.ofSizes?`. -/
+def newGameRules (rules? : Option RulesTuple) : Except EngineError Rules :=
   match rules? with
-  | none => .ok ()
-  | some rules =>
-    if rulesMatchStdRules rules then
-      .ok ()
-    else
-      .error { code := "unsupported_rules", message := "engine build only supports std rules" }
+  | none => .ok stdRules
+  | some tuple =>
+    match rulesOfTuple? tuple with
+    | some rules => .ok rules
+    | none => .error { code := "invalid_rules", message := "every rules field must be positive" }
 
-def encodeGameStateReply (st : WireState) : ByteArray :=
+def encodeGameStateReply {rules} (st : WireState rules) : ByteArray :=
   let legal := Game.State.legalMoves st
   let body :=
     encodeSubmessage 1 (encodeGameStateFull st) ++
@@ -183,9 +136,8 @@ def encodeResponse (resp : Response) : ByteArray :=
   match resp with
   | .ping msg =>
     encodeSubmessage 1 (encodeStringField 1 msg)
-  | .gameRules (maxCardNumber, maxPiles, maxHandSize, numPlayers, maxPlayerDeckSize) =>
-    let rulesBody := encodeRules maxCardNumber maxPiles maxHandSize numPlayers maxPlayerDeckSize
-    encodeSubmessage 2 (encodeSubmessage 1 rulesBody)
+  | .gameRules rules =>
+    encodeSubmessage 2 (encodeSubmessage 1 (encodeRules rules))
   | .gameState st =>
     encodeSubmessage 4 (encodeGameStateReply st)
   | .error code msg =>
@@ -194,18 +146,12 @@ def encodeResponse (resp : Response) : ByteArray :=
 def handle (req : Request) : Except EngineError Response :=
   match req with
   | .ping => .ok (.ping "pong")
-  | .gameRules =>
-    .ok (.gameRules
-      (UInt32.ofNat stdRules.maxCardNumber,
-        UInt32.ofNat stdRules.maxPiles,
-        UInt32.ofNat stdRules.maxHandSize,
-        UInt32.ofNat stdRules.numPlayers,
-        UInt32.ofNat stdRules.maxPlayerDeckSize))
+  | .gameRules => .ok (.gameRules (rulesToTuple stdRules))
   | .newGame seed rules? =>
-    match validateNewGameRules rules? with
+    match newGameRules rules? with
     | .error e => .error e
-    | .ok () =>
-      let st := Game.State.beginTurn (Game.newGame stdRules seed)
+    | .ok rules =>
+      let st : WireState rules := Game.State.beginTurn (Game.newGame rules seed)
       .ok (.gameState st)
   | .applyTurn st turn =>
     match Game.State.runTurnE st turn with

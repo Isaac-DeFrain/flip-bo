@@ -122,15 +122,18 @@ message GameState {
   repeated PlayerState players = 4;                 // length = rules.num_players
   uint32 current_player = 5;
   uint64 rng_state = 6;                             // Lean `Rng.state`
+  Rules rules = 7;                                  // unset = stdRules; types every card/pile in the state
 }
 ```
 
 `engine.v1` additions:
 
-| Request                                | Response                                        |
-| -------------------------------------- | ----------------------------------------------- |
-| `NewGameRequest { uint64 seed }`       | `GameStateReply`                                |
-| `ApplyTurnRequest { GameState; Turn }` | `GameStateReply`, or `Error { "illegal_turn" }` |
+| Request                                       | Response                                         |
+| --------------------------------------------- | ------------------------------------------------ |
+| `NewGameRequest { uint64 seed; Rules rules }` | `GameStateReply`, or `Error { "invalid_rules" }` |
+| `ApplyTurnRequest { GameState; Turn }`        | `GameStateReply`, or `Error { "illegal_turn" }`  |
+
+`NewGameRequest.rules` is optional (unset = `stdRules`). Custom rules go through `Rules.ofSizes?` (every field positive, `stdRules` card distribution) and are echoed in `GameState.rules`, so later requests decode against them.
 
 `GameStateReply { GameState state = 1; repeated Move legal_moves = 2; optional uint32 winner = 3; }`. Lean computes `legal_moves` (and `winner`) so the UI never re-implements `validPlayOnPile` or `legalMove`.
 

@@ -53,12 +53,17 @@ export async function fetchGameRules(addr: string): Promise<Rules | null> {
   return null;
 }
 
-export async function newGame(addr: string, seed: bigint): Promise<EngineGameResult> {
+/** Omitting `rules` deals the engine's standard rules. */
+export async function newGame(
+  addr: string,
+  seed: bigint,
+  rules?: Rules,
+): Promise<EngineGameResult> {
   const response = await callEngine(
     create(RequestSchema, {
       payload: {
         case: 'newGame',
-        value: create(NewGameRequestSchema, { seed }),
+        value: create(NewGameRequestSchema, { seed, rules }),
       },
     }),
     { addr },

@@ -73,4 +73,6 @@ message GameState {
   repeated PlayerState players = 4;
   uint32 current_player = 5;
   uint64 rng_state = 6;
+  // Rules this game was dealt with; the engine assumes std rules when unset.
+  Rules rules = 7;
 }

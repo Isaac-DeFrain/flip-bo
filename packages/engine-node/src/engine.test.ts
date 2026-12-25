@@ -10,6 +10,7 @@ import {
   NewGameRequestSchema,
   RequestSchema,
 } from './gen/flip_bo/engine/v1/engine_pb.js';
+import { RulesSchema } from './gen/flip_bo/rules/v1/rules_pb.js';
 import { smokeWireCases, STD_NUM_PLAYERS } from './smoke/fixtures.js';
 
 describe('engine TCP client', () => {
@@ -131,5 +132,55 @@ describe('engine TCP client', () => {
 
     expect(applied.reply.legalMoves.length).toBeGreaterThan(0);
     expect(applied.reply.winner).toBeUndefined();
+  });
+
+  it('new_game with custom rules carries them through apply_move', async () => {
+    const addr = process.env.FLIP_BO_ENGINE_ADDR;
+    expect(addr).toBeTruthy();
+
+    const rules = create(RulesSchema, {
+      maxCardNumber: 4,
+      maxPiles: 2,
+      maxHandSize: 3,
+      numPlayers: STD_NUM_PLAYERS,
+      maxPlayerDeckSize: 6,
+    });
+    const opened = await newGame(addr!, 7n, rules);
+    expect(opened.ok).toBe(true);
+    if (!opened.ok || !opened.reply.state) {
+      return;
+    }
+
+    const state = opened.reply.state;
+    expect(state.rules?.maxPlayerDeckSize).toBe(6);
+    expect(state.playedPiles).toHaveLength(2);
+    expect(state.players.every((p) => p.playerDeck.length === 6)).toBe(true);
+    expect(state.players.every((p) => p.hand.every((c) => c.number <= 4))).toBe(true);
+
+    const move = playableDiscardTurn(state).moves[0];
+    expect(move).toBeDefined();
+    const applied = await applyMove(addr!, state, move!);
+    expect(applied.ok).toBe(true);
+    if (applied.ok) {
+      expect(applied.reply.state?.rules?.maxCardNumber).toBe(4);
+    }
+  });
+
+  it('new_game rejects non-positive rules', async () => {
+    const addr = process.env.FLIP_BO_ENGINE_ADDR;
+    expect(addr).toBeTruthy();
+
+    const rules = create(RulesSchema, {
+      maxCardNumber: 4,
+      maxPiles: 0,
+      maxHandSize: 3,
+      numPlayers: STD_NUM_PLAYERS,
+      maxPlayerDeckSize: 6,
+    });
+    const opened = await newGame(addr!, 7n, rules);
+    expect(opened.ok).toBe(false);
+    if (!opened.ok) {
+      expect(opened.code).toBe('invalid_rules');
+    }
   });
 });
