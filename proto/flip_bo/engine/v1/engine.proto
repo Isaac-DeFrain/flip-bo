@@ -17,12 +17,18 @@ message ApplyTurnRequest {
   flip_bo.rules.v1.Turn turn = 2;
 }
 
+message ApplyMoveRequest {
+  flip_bo.rules.v1.GameState state = 1;
+  flip_bo.rules.v1.Move move = 2;
+}
+
 message Request {
   oneof payload {
     Ping ping = 1;
     GameRulesRequest game_rules = 2;
     NewGameRequest new_game = 3;
     ApplyTurnRequest apply_turn = 4;
+    ApplyMoveRequest apply_move = 5;
   }
 }
 
@@ -36,6 +42,8 @@ message GameRulesReply {
 
 message GameStateReply {
   flip_bo.rules.v1.GameState state = 1;
+  repeated flip_bo.rules.v1.Move legal_moves = 2;
+  optional uint32 winner = 3;
 }
 
 message Error {

@@ -1,4 +1,12 @@
 export { callEngine, connectEngine, type EngineConnection } from './client.js';
+export { createEngineSupervisor, type EngineSupervisor } from './engineSupervisor.js';
+export {
+  applyMove,
+  newGame,
+  type EngineGameErr,
+  type EngineGameOk,
+  type EngineGameResult,
+} from './game/engineGame.js';
 export { playableDiscardTurn } from './game/playableDiscard.js';
 export { encodeFrame, createFrameReader } from './frame.js';
 export { applyLegalDiscardTurn } from './smoke/applyLegalDiscard.js';
@@ -7,7 +15,9 @@ export { runEngineSmoke, type SmokeResult } from './smoke/runSmoke.js';
 export {
   countRepeatedSubmessages,
   currentPlayerIndex,
+  encodeApplyMoveRequest,
   encodeApplyTurnRequest,
+  encodeDiscardMove,
   encodeDiscardTurn,
   encodeErrorResponse,
   encodeNewGameRequest,
@@ -25,6 +35,7 @@ export { repoRoot } from './repoRoot.js';
 export { startEngine, type StartedEngine, type StartEngineOptions } from './startEngine.js';
 
 export type {
+  ApplyMoveRequest,
   ApplyTurnRequest,
   GameRulesReply,
   GameRulesRequest,
@@ -36,6 +47,7 @@ export type {
   Response,
 } from './gen/flip_bo/engine/v1/engine_pb.js';
 export {
+  ApplyMoveRequestSchema,
   ApplyTurnRequestSchema,
   GameRulesReplySchema,
   GameRulesRequestSchema,
@@ -46,3 +58,10 @@ export {
   RequestSchema,
   ResponseSchema,
 } from './gen/flip_bo/engine/v1/engine_pb.js';
+export type { Card, GameState, Move } from './gen/flip_bo/rules/v1/rules_pb.js';
+export {
+  CardSchema,
+  CardSign,
+  GameStateSchema,
+  MoveSchema,
+} from './gen/flip_bo/rules/v1/rules_pb.js';

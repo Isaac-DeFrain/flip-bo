@@ -4,7 +4,7 @@
 
 import type { GenFile, GenMessage } from '@bufbuild/protobuf/codegenv2';
 import { fileDesc, messageDesc } from '@bufbuild/protobuf/codegenv2';
-import type { GameState, Rules, Turn } from '../../rules/v1/rules_pb.js';
+import type { GameState, Move, Rules, Turn } from '../../rules/v1/rules_pb.js';
 import { file_flip_bo_rules_v1_rules } from '../../rules/v1/rules_pb.js';
 import type { Message } from '@bufbuild/protobuf';
 
@@ -14,7 +14,7 @@ import type { Message } from '@bufbuild/protobuf';
 export const file_flip_bo_engine_v1_engine: GenFile =
   /*@__PURE__*/
   fileDesc(
-    'Ch5mbGlwX2JvL2VuZ2luZS92MS9lbmdpbmUucHJvdG8SEWZsaXBfYm8uZW5naW5lLnYxIgYKBFBpbmciEgoQR2FtZVJ1bGVzUmVxdWVzdCIeCg5OZXdHYW1lUmVxdWVzdBIMCgRzZWVkGAEgASgEImQKEEFwcGx5VHVyblJlcXVlc3QSKgoFc3RhdGUYASABKAsyGy5mbGlwX2JvLnJ1bGVzLnYxLkdhbWVTdGF0ZRIkCgR0dXJuGAIgASgLMhYuZmxpcF9iby5ydWxlcy52MS5UdXJuIuoBCgdSZXF1ZXN0EicKBHBpbmcYASABKAsyFy5mbGlwX2JvLmVuZ2luZS52MS5QaW5nSAASOQoKZ2FtZV9ydWxlcxgCIAEoCzIjLmZsaXBfYm8uZW5naW5lLnYxLkdhbWVSdWxlc1JlcXVlc3RIABI1CghuZXdfZ2FtZRgDIAEoCzIhLmZsaXBfYm8uZW5naW5lLnYxLk5ld0dhbWVSZXF1ZXN0SAASOQoKYXBwbHlfdHVybhgEIAEoCzIjLmZsaXBfYm8uZW5naW5lLnYxLkFwcGx5VHVyblJlcXVlc3RIAEIJCgdwYXlsb2FkIhwKCVBpbmdSZXBseRIPCgdtZXNzYWdlGAEgASgJIjgKDkdhbWVSdWxlc1JlcGx5EiYKBXJ1bGVzGAEgASgLMhcuZmxpcF9iby5ydWxlcy52MS5SdWxlcyI8Cg5HYW1lU3RhdGVSZXBseRIqCgVzdGF0ZRgBIAEoCzIbLmZsaXBfYm8ucnVsZXMudjEuR2FtZVN0YXRlIiYKBUVycm9yEgwKBGNvZGUYASABKAkSDwoHbWVzc2FnZRgCIAEoCSLgAQoIUmVzcG9uc2USLAoEcGluZxgBIAEoCzIcLmZsaXBfYm8uZW5naW5lLnYxLlBpbmdSZXBseUgAEjcKCmdhbWVfcnVsZXMYAiABKAsyIS5mbGlwX2JvLmVuZ2luZS52MS5HYW1lUnVsZXNSZXBseUgAEikKBWVycm9yGAMgASgLMhguZmxpcF9iby5lbmdpbmUudjEuRXJyb3JIABI3CgpnYW1lX3N0YXRlGAQgASgLMiEuZmxpcF9iby5lbmdpbmUudjEuR2FtZVN0YXRlUmVwbHlIAEIJCgdwYXlsb2FkQoYBChVjb20uZmxpcF9iby5lbmdpbmUudjFCC0VuZ2luZVByb3RvUAGiAgNGRViqAhBGbGlwQm8uRW5naW5lLlYxygIQRmxpcEJvXEVuZ2luZVxWMeICHEZsaXBCb1xFbmdpbmVcVjFcR1BCTWV0YWRhdGHqAhJGbGlwQm86OkVuZ2luZTo6VjFiBnByb3RvMw',
+    'Ch5mbGlwX2JvL2VuZ2luZS92MS9lbmdpbmUucHJvdG8SEWZsaXBfYm8uZW5naW5lLnYxIgYKBFBpbmciEgoQR2FtZVJ1bGVzUmVxdWVzdCIeCg5OZXdHYW1lUmVxdWVzdBIMCgRzZWVkGAEgASgEImQKEEFwcGx5VHVyblJlcXVlc3QSKgoFc3RhdGUYASABKAsyGy5mbGlwX2JvLnJ1bGVzLnYxLkdhbWVTdGF0ZRIkCgR0dXJuGAIgASgLMhYuZmxpcF9iby5ydWxlcy52MS5UdXJuImQKEEFwcGx5TW92ZVJlcXVlc3QSKgoFc3RhdGUYASABKAsyGy5mbGlwX2JvLnJ1bGVzLnYxLkdhbWVTdGF0ZRIkCgRtb3ZlGAIgASgLMhYuZmxpcF9iby5ydWxlcy52MS5Nb3ZlIqUCCgdSZXF1ZXN0EicKBHBpbmcYASABKAsyFy5mbGlwX2JvLmVuZ2luZS52MS5QaW5nSAASOQoKZ2FtZV9ydWxlcxgCIAEoCzIjLmZsaXBfYm8uZW5naW5lLnYxLkdhbWVSdWxlc1JlcXVlc3RIABI1CghuZXdfZ2FtZRgDIAEoCzIhLmZsaXBfYm8uZW5naW5lLnYxLk5ld0dhbWVSZXF1ZXN0SAASOQoKYXBwbHlfdHVybhgEIAEoCzIjLmZsaXBfYm8uZW5naW5lLnYxLkFwcGx5VHVyblJlcXVlc3RIABI5CgphcHBseV9tb3ZlGAUgASgLMiMuZmxpcF9iby5lbmdpbmUudjEuQXBwbHlNb3ZlUmVxdWVzdEgAQgkKB3BheWxvYWQiHAoJUGluZ1JlcGx5Eg8KB21lc3NhZ2UYASABKAkiOAoOR2FtZVJ1bGVzUmVwbHkSJgoFcnVsZXMYASABKAsyFy5mbGlwX2JvLnJ1bGVzLnYxLlJ1bGVzIokBCg5HYW1lU3RhdGVSZXBseRIqCgVzdGF0ZRgBIAEoCzIbLmZsaXBfYm8ucnVsZXMudjEuR2FtZVN0YXRlEisKC2xlZ2FsX21vdmVzGAIgAygLMhYuZmxpcF9iby5ydWxlcy52MS5Nb3ZlEhMKBndpbm5lchgDIAEoDUgAiAEBQgkKB193aW5uZXIiJgoFRXJyb3ISDAoEY29kZRgBIAEoCRIPCgdtZXNzYWdlGAIgASgJIuABCghSZXNwb25zZRIsCgRwaW5nGAEgASgLMhwuZmxpcF9iby5lbmdpbmUudjEuUGluZ1JlcGx5SAASNwoKZ2FtZV9ydWxlcxgCIAEoCzIhLmZsaXBfYm8uZW5naW5lLnYxLkdhbWVSdWxlc1JlcGx5SAASKQoFZXJyb3IYAyABKAsyGC5mbGlwX2JvLmVuZ2luZS52MS5FcnJvckgAEjcKCmdhbWVfc3RhdGUYBCABKAsyIS5mbGlwX2JvLmVuZ2luZS52MS5HYW1lU3RhdGVSZXBseUgAQgkKB3BheWxvYWRChgEKFWNvbS5mbGlwX2JvLmVuZ2luZS52MUILRW5naW5lUHJvdG9QAaICA0ZFWKoCEEZsaXBCby5FbmdpbmUuVjHKAhBGbGlwQm9cRW5naW5lXFYx4gIcRmxpcEJvXEVuZ2luZVxWMVxHUEJNZXRhZGF0YeoCEkZsaXBCbzo6RW5naW5lOjpWMWIGcHJvdG8z',
     [file_flip_bo_rules_v1_rules],
   );
 
@@ -86,6 +86,29 @@ export const ApplyTurnRequestSchema: GenMessage<ApplyTurnRequest> =
   messageDesc(file_flip_bo_engine_v1_engine, 3);
 
 /**
+ * @generated from message flip_bo.engine.v1.ApplyMoveRequest
+ */
+export type ApplyMoveRequest = Message<'flip_bo.engine.v1.ApplyMoveRequest'> & {
+  /**
+   * @generated from field: flip_bo.rules.v1.GameState state = 1;
+   */
+  state?: GameState | undefined;
+
+  /**
+   * @generated from field: flip_bo.rules.v1.Move move = 2;
+   */
+  move?: Move | undefined;
+};
+
+/**
+ * Describes the message flip_bo.engine.v1.ApplyMoveRequest.
+ * Use `create(ApplyMoveRequestSchema)` to create a new message.
+ */
+export const ApplyMoveRequestSchema: GenMessage<ApplyMoveRequest> =
+  /*@__PURE__*/
+  messageDesc(file_flip_bo_engine_v1_engine, 4);
+
+/**
  * @generated from message flip_bo.engine.v1.Request
  */
 export type Request = Message<'flip_bo.engine.v1.Request'> & {
@@ -121,6 +144,13 @@ export type Request = Message<'flip_bo.engine.v1.Request'> & {
         value: ApplyTurnRequest;
         case: 'applyTurn';
       }
+    | {
+        /**
+         * @generated from field: flip_bo.engine.v1.ApplyMoveRequest apply_move = 5;
+         */
+        value: ApplyMoveRequest;
+        case: 'applyMove';
+      }
     | { case: undefined; value?: undefined };
 };
 
@@ -130,7 +160,7 @@ export type Request = Message<'flip_bo.engine.v1.Request'> & {
  */
 export const RequestSchema: GenMessage<Request> =
   /*@__PURE__*/
-  messageDesc(file_flip_bo_engine_v1_engine, 4);
+  messageDesc(file_flip_bo_engine_v1_engine, 5);
 
 /**
  * @generated from message flip_bo.engine.v1.PingReply
@@ -148,7 +178,7 @@ export type PingReply = Message<'flip_bo.engine.v1.PingReply'> & {
  */
 export const PingReplySchema: GenMessage<PingReply> =
   /*@__PURE__*/
-  messageDesc(file_flip_bo_engine_v1_engine, 5);
+  messageDesc(file_flip_bo_engine_v1_engine, 6);
 
 /**
  * @generated from message flip_bo.engine.v1.GameRulesReply
@@ -166,7 +196,7 @@ export type GameRulesReply = Message<'flip_bo.engine.v1.GameRulesReply'> & {
  */
 export const GameRulesReplySchema: GenMessage<GameRulesReply> =
   /*@__PURE__*/
-  messageDesc(file_flip_bo_engine_v1_engine, 6);
+  messageDesc(file_flip_bo_engine_v1_engine, 7);
 
 /**
  * @generated from message flip_bo.engine.v1.GameStateReply
@@ -176,6 +206,16 @@ export type GameStateReply = Message<'flip_bo.engine.v1.GameStateReply'> & {
    * @generated from field: flip_bo.rules.v1.GameState state = 1;
    */
   state?: GameState | undefined;
+
+  /**
+   * @generated from field: repeated flip_bo.rules.v1.Move legal_moves = 2;
+   */
+  legalMoves: Move[];
+
+  /**
+   * @generated from field: optional uint32 winner = 3;
+   */
+  winner?: number | undefined;
 };
 
 /**
@@ -184,7 +224,7 @@ export type GameStateReply = Message<'flip_bo.engine.v1.GameStateReply'> & {
  */
 export const GameStateReplySchema: GenMessage<GameStateReply> =
   /*@__PURE__*/
-  messageDesc(file_flip_bo_engine_v1_engine, 7);
+  messageDesc(file_flip_bo_engine_v1_engine, 8);
 
 /**
  * @generated from message flip_bo.engine.v1.Error
@@ -207,7 +247,7 @@ export type Error = Message<'flip_bo.engine.v1.Error'> & {
  */
 export const ErrorSchema: GenMessage<Error> =
   /*@__PURE__*/
-  messageDesc(file_flip_bo_engine_v1_engine, 8);
+  messageDesc(file_flip_bo_engine_v1_engine, 9);
 
 /**
  * @generated from message flip_bo.engine.v1.Response
@@ -254,4 +294,4 @@ export type Response = Message<'flip_bo.engine.v1.Response'> & {
  */
 export const ResponseSchema: GenMessage<Response> =
   /*@__PURE__*/
-  messageDesc(file_flip_bo_engine_v1_engine, 9);
+  messageDesc(file_flip_bo_engine_v1_engine, 10);

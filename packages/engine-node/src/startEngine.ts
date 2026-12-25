@@ -32,7 +32,11 @@ export async function startEngine(options: StartEngineOptions = {}): Promise<Sta
     );
   }
 
-  const child = spawn(engineBin, ['serve'], { stdio: ['ignore', 'inherit', 'pipe'] });
+  const child = spawn(engineBin, ['serve', '--watch-stdin'], {
+    stdio: ['pipe', 'inherit', 'pipe'],
+  });
+  child.stdin?.write('\n');
+
   let stderr = '';
   let port: number | undefined;
 
@@ -57,10 +61,15 @@ export async function startEngine(options: StartEngineOptions = {}): Promise<Sta
         clearTimeout(timer);
         child.off('exit', onExit);
         child.stderr?.off('data', onStderr);
+        child.stderr?.on('data', (chunk: Buffer) => {
+          process.stderr.write(`[engine] ${chunk.toString('utf8')}`);
+        });
+
         child.stderr?.resume();
         resolve(Number(match[1]));
       }
     };
+
     child.stderr?.on('data', onStderr);
   });
 
@@ -85,6 +94,7 @@ export async function startEngine(options: StartEngineOptions = {}): Promise<Sta
       const response = await conn.call(
         create(RequestSchema, { payload: { case: 'ping', value: create(PingSchema) } }),
       );
+
       if (response.payload.case !== 'ping' || response.payload.value.message !== 'pong') {
         throw new Error(`unexpected Ping response: ${JSON.stringify(response.payload)}`);
       }

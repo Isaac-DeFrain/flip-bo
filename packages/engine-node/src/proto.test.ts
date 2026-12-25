@@ -1,4 +1,6 @@
 import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
+import type { GenMessage } from '@bufbuild/protobuf/codegenv2';
+import type { Message } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -23,6 +25,14 @@ import {
 
 const sampleCard = create(CardSchema, { sign: CardSign.POS, number: 1 });
 
+function roundTrip<T extends Message>(schema: GenMessage<T>, msg: T): T {
+  return fromBinary(schema, toBinary(schema, msg));
+}
+
+function expectRoundTrip<T extends Message>(schema: GenMessage<T>, msg: T): void {
+  expect(roundTrip(schema, msg)).toEqual(msg);
+}
+
 describe('flip_bo.rules.v1', () => {
   it('round-trips Rules including max_player_deck_size', () => {
     const msg = create(RulesSchema, {
@@ -32,8 +42,7 @@ describe('flip_bo.rules.v1', () => {
       numPlayers: 2,
       maxPlayerDeckSize: 25,
     });
-    const decoded = fromBinary(RulesSchema, toBinary(RulesSchema, msg));
-    expect(decoded).toEqual(msg);
+    expectRoundTrip(RulesSchema, msg);
   });
 
   it('round-trips GameState, Perspective, Move, and Turn', () => {
@@ -52,7 +61,7 @@ describe('flip_bo.rules.v1', () => {
       currentPlayer: 0,
       rngState: 42n,
     });
-    expect(fromBinary(GameStateSchema, toBinary(GameStateSchema, gameState))).toEqual(gameState);
+    expectRoundTrip(GameStateSchema, gameState);
 
     const perspective = create(PerspectiveSchema, {
       myHand: [sampleCard],
@@ -66,9 +75,7 @@ describe('flip_bo.rules.v1', () => {
       playedPiles: [pile],
       currentPlayer: 1,
     });
-    expect(fromBinary(PerspectiveSchema, toBinary(PerspectiveSchema, perspective))).toEqual(
-      perspective,
-    );
+    expectRoundTrip(PerspectiveSchema, perspective);
 
     const discardMove = create(MoveSchema, {
       kind: { case: 'discard', value: { card: sampleCard } },
@@ -76,11 +83,11 @@ describe('flip_bo.rules.v1', () => {
     const playCardMove = create(MoveSchema, {
       kind: { case: 'playCard', value: { pile: 0, card: sampleCard } },
     });
-    expect(fromBinary(MoveSchema, toBinary(MoveSchema, discardMove))).toEqual(discardMove);
-    expect(fromBinary(MoveSchema, toBinary(MoveSchema, playCardMove))).toEqual(playCardMove);
+    expectRoundTrip(MoveSchema, discardMove);
+    expectRoundTrip(MoveSchema, playCardMove);
 
     const turn = create(TurnSchema, { moves: [discardMove, playCardMove] });
-    expect(fromBinary(TurnSchema, toBinary(TurnSchema, turn))).toEqual(turn);
+    expectRoundTrip(TurnSchema, turn);
   });
 });
 
@@ -89,7 +96,7 @@ describe('flip_bo.engine.v1', () => {
     const newGame = create(RequestSchema, {
       payload: { case: 'newGame', value: create(NewGameRequestSchema, { seed: 99n }) },
     });
-    expect(fromBinary(RequestSchema, toBinary(RequestSchema, newGame))).toEqual(newGame);
+    expectRoundTrip(RequestSchema, newGame);
 
     const state = create(GameStateSchema, { currentPlayer: 0, rngState: 1n });
     const apply = create(RequestSchema, {
@@ -107,27 +114,23 @@ describe('flip_bo.engine.v1', () => {
         }),
       },
     });
-    expect(fromBinary(RequestSchema, toBinary(RequestSchema, apply))).toEqual(apply);
+    expectRoundTrip(RequestSchema, apply);
   });
 
-  it('round-trips GameStateReply with legal_turns', () => {
+  it('round-trips GameStateReply with legal_moves', () => {
     const reply = create(ResponseSchema, {
       payload: {
         case: 'gameState',
         value: create(GameStateReplySchema, {
           state: create(GameStateSchema, { currentPlayer: 0, rngState: 7n }),
-          legalTurns: [
-            create(TurnSchema, {
-              moves: [
-                create(MoveSchema, {
-                  kind: { case: 'discard', value: { card: sampleCard } },
-                }),
-              ],
+          legalMoves: [
+            create(MoveSchema, {
+              kind: { case: 'discard', value: { card: sampleCard } },
             }),
           ],
         }),
       },
     });
-    expect(fromBinary(ResponseSchema, toBinary(ResponseSchema, reply))).toEqual(reply);
+    expectRoundTrip(ResponseSchema, reply);
   });
 });

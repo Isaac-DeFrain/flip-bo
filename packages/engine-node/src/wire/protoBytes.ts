@@ -27,24 +27,62 @@ export function encodeApplyTurnRequest(statePayload: Buffer, turnPayload: Buffer
   return encodeLenField(4, applyTurn);
 }
 
+/** Single `flip_bo.rules.v1.Move` discard (not wrapped in a turn). */
+export function encodeDiscardMove(cardPayload: Buffer, scratchPile = 0): Buffer {
+  const discard = Buffer.concat([encodeLenField(1, cardPayload), encodeUintField(2, scratchPile)]);
+  return encodeLenField(1, discard);
+}
+
+/** `flip_bo.engine.v1.Request` `apply_move`. */
+export function encodeApplyMoveRequest(statePayload: Buffer, movePayload: Buffer): Buffer {
+  const applyMove = Buffer.concat([
+    encodeLenField(1, statePayload),
+    encodeLenField(2, movePayload),
+  ]);
+
+  return encodeLenField(5, applyMove);
+}
+
 export function encodeErrorResponse(code: string, message: string): Buffer {
   const field = (num: number, s: string) =>
     Buffer.concat([Buffer.from([(num << 3) | 2, s.length]), Buffer.from(s)]);
+
   const body = Buffer.concat([field(1, code), field(2, message)]);
   return Buffer.concat([Buffer.from([(3 << 3) | 2, body.length]), body]);
 }
 
 export function parseGameStateReply(replyPayload: Buffer): { state: Buffer } {
+  const parsed = parseGameStateReplyMeta(replyPayload);
+  return { state: parsed.state };
+}
+
+export function parseGameStateReplyMeta(replyPayload: Buffer): {
+  state: Buffer;
+  legalMoveCount: number;
+  winner?: number;
+} {
   let state: Buffer | undefined;
+  let legalMoveCount = 0;
+  let winner: number | undefined;
+
   for (const f of walkFields(replyPayload)) {
     if (f.fieldNum === 1 && f.wireType === 2) {
       state = f.payload;
     }
+
+    if (f.fieldNum === 2 && f.wireType === 2) {
+      legalMoveCount += 1;
+    }
+
+    if (f.fieldNum === 3 && f.wireType === 0) {
+      winner = Number(f.varint);
+    }
   }
+
   if (!state) {
     throw new Error('GameStateReply missing state');
   }
-  return { state };
+  return { state, legalMoveCount, winner };
 }
 
 /** `flip_bo.engine.v1.Response` with `game_state` set. */
@@ -54,6 +92,7 @@ export function parseGameStateResponse(responsePayload: Buffer): { state: Buffer
       return parseGameStateReply(f.payload);
     }
   }
+
   throw new Error('Response missing game_state payload');
 }
 
@@ -66,12 +105,15 @@ export function parseErrorResponse(responsePayload: Buffer, expectedCode: string
           code = ef.payload.toString('utf8');
         }
       }
+
       if (code !== expectedCode) {
         throw new Error(`expected error code ${expectedCode}, got ${code ?? '(none)'}`);
       }
+
       return;
     }
   }
+
   throw new Error(`Response missing error payload (expected ${expectedCode})`);
 }
 
@@ -88,6 +130,7 @@ export function currentPlayerIndex(statePayload: Buffer): number {
       return Number(f.varint);
     }
   }
+
   throw new Error('GameState missing current_player');
 }
 
@@ -98,6 +141,7 @@ export function countRepeatedSubmessages(statePayload: Buffer, fieldNum: number)
       n += 1;
     }
   }
+
   return n;
 }
 
@@ -107,6 +151,7 @@ export function isGameStateResponse(responsePayload: Buffer): boolean {
       return true;
     }
   }
+
   return false;
 }
 
@@ -118,6 +163,7 @@ export function playableDiscardCardPayloads(playerStatePayload: Buffer): Buffer[
     if (f.fieldNum === 1 && f.wireType === 2 && f.payload) {
       hand.push(f.payload);
     }
+
     if (f.fieldNum === 2 && f.wireType === 2 && f.payload) {
       scratchTops.push(...scratchTopsFromPilePayload(f.payload));
     }
@@ -155,13 +201,16 @@ export function playableCardPayloads(playerStatePayload: Buffer): Buffer[] {
     if (f.fieldNum === 1 && f.wireType === 2 && f.payload) {
       hand.push(f.payload);
     }
+
     if (f.fieldNum === 2 && f.wireType === 2 && f.payload) {
       scratchTops.push(...scratchTopsFromPilePayload(f.payload));
     }
+
     if (f.fieldNum === 3 && f.wireType === 2 && f.payload) {
       deck.push(f.payload);
     }
   }
+
   const seen = new Set<string>();
   const out: Buffer[] = [];
   for (const payload of [...hand, ...deck.slice(0, 1), ...scratchTops]) {
@@ -171,5 +220,6 @@ export function playableCardPayloads(playerStatePayload: Buffer): Buffer[] {
       out.push(payload);
     }
   }
+
   return out;
 }

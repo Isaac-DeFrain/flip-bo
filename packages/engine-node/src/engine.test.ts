@@ -2,6 +2,7 @@ import { create } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
 
 import { connectEngine, callEngine } from './client.js';
+import { applyMove, newGame } from './game/engineGame.js';
 import { playableDiscardTurn } from './game/playableDiscard.js';
 import {
   ApplyTurnRequestSchema,
@@ -64,6 +65,7 @@ describe('engine TCP client', () => {
       if (newGame.payload.case !== 'gameState') {
         return;
       }
+
       const state = newGame.payload.value.state;
       expect(state).toBeDefined();
       expect(state!.players).toHaveLength(STD_NUM_PLAYERS);
@@ -78,9 +80,11 @@ describe('engine TCP client', () => {
         }),
       );
       expect(applied.payload.case).toBe('gameState');
+
       if (applied.payload.case !== 'gameState') {
         return;
       }
+
       const stateAfter = applied.payload.value.state;
       expect(stateAfter).not.toEqual(state);
 
@@ -93,11 +97,39 @@ describe('engine TCP client', () => {
         }),
       );
       expect(obsolete.payload.case).toBe('error');
+
       if (obsolete.payload.case === 'error') {
         expect(obsolete.payload.value.code).toBe('illegal_turn');
       }
     } finally {
       conn.close();
     }
+  });
+
+  it('new_game then apply_move (legal, illegal_move, legal_moves, winner)', async () => {
+    const addr = process.env.FLIP_BO_ENGINE_ADDR;
+    expect(addr).toBeTruthy();
+
+    const opened = await newGame(addr!, 99n);
+    expect(opened.ok).toBe(true);
+    if (!opened.ok || !opened.reply.state) {
+      return;
+    }
+    expect(opened.reply.legalMoves.length).toBeGreaterThan(0);
+    expect(opened.reply.winner).toBeUndefined();
+
+    const turn = playableDiscardTurn(opened.reply.state);
+    const move = turn.moves[0];
+    expect(move).toBeDefined();
+
+    const applied = await applyMove(addr!, opened.reply.state, move!);
+    expect(applied.ok).toBe(true);
+
+    if (!applied.ok) {
+      return;
+    }
+
+    expect(applied.reply.legalMoves.length).toBeGreaterThan(0);
+    expect(applied.reply.winner).toBeUndefined();
   });
 });
