@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState, type DragEvent } from 'react';
+import { useCallback, useMemo, useRef, useState, type DragEvent } from 'react';
 
 import { Card } from '@/components/Card/Card';
 import { Hand } from '@/components/Hand/Hand';
@@ -12,6 +12,7 @@ import { canInteractAsViewer, winnerSeat } from '@/lib/boardActions';
 import { cardFromDragPayload, decodeCardDrag, type CardSpendSource } from '@/lib/cardDrag';
 import { readCardDragData } from '@/lib/setCardDragData';
 import { DEMO_MAX_PILES } from '@/lib/demoRules';
+import { closestIndexToPoint } from '@/lib/closestDropTarget';
 import { validPlayOnPile } from '@/lib/playRules';
 import { isScratchDiscardTarget, padScratchPiles } from '@/lib/scratchPiles';
 import type { BoardSnapshot, PilePublic, UiCard } from '@/lib/uiTypes';
@@ -95,6 +96,7 @@ function PlayerRow({
   isCurrent,
   drag,
   scratchDrops,
+  scratchSlotRef,
   hideHands,
 }: {
   row: BoardSnapshot['topPlayer'];
@@ -106,9 +108,10 @@ function PlayerRow({
   scratchDrops?: {
     active: boolean;
     canAcceptAt: (scratchIndex: number) => boolean;
-    onDragOver: (scratchIndex: number) => (event: DragEvent<HTMLDivElement>) => void;
-    onDrop: (scratchIndex: number) => (event: DragEvent<HTMLDivElement>) => void;
+    onDragOver: (event: DragEvent<HTMLDivElement>) => void;
+    onDrop: (event: DragEvent<HTMLDivElement>) => void;
   };
+  scratchSlotRef?: (scratchIndex: number) => (element: HTMLDivElement | null) => void;
 }) {
   const scratchPiles = padScratchPiles(row.scratchPiles);
   const hand =
@@ -138,12 +141,20 @@ function PlayerRow({
         <PlayerDeckStack deck={row.playerDeck} draggable={canSpend} drag={drag ?? idleDrag} />
       </div>
       <div className={styles.scratchArea} aria-label="Scratch piles">
-        <div className={styles.scratchStacks}>
+        <div
+          className={styles.scratchStacks}
+          onDragOver={scratchDrops?.onDragOver}
+          onDrop={scratchDrops?.onDrop}
+        >
           {Array.from({ length: DEMO_MAX_PILES }, (_, scratchIndex) => {
             const scratchTop = scratchPiles[scratchIndex]?.[0];
             const scratchSource: CardSpendSource = { kind: 'scratch', pileIndex: scratchIndex };
             return (
-              <div key={`scratch-${row.seat}-${scratchIndex}`} className={styles.scratchSlot}>
+              <div
+                key={`scratch-${row.seat}-${scratchIndex}`}
+                ref={scratchSlotRef?.(scratchIndex)}
+                className={styles.scratchSlot}
+              >
                 <Pile
                   compact
                   revealStack
@@ -158,8 +169,7 @@ function PlayerRow({
                               drag.draggingSource.pileIndex === scratchIndex
                             ),
                           canAccept: scratchDrops.active && scratchDrops.canAcceptAt(scratchIndex),
-                          onDragOver: scratchDrops.onDragOver(scratchIndex),
-                          onDrop: scratchDrops.onDrop(scratchIndex),
+                          onDragOver: scratchDrops.onDragOver,
                         }
                       : undefined
                   }
@@ -211,6 +221,22 @@ export function BoardLayout({
 
   const [draggedCard, setDraggedCard] = useState<UiCard | null>(null);
   const [draggingSource, setDraggingSource] = useState<CardSpendSource | null>(null);
+  const playedPileRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const scratchSlotRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  const playedPileRef = useCallback(
+    (pileIndex: number) => (element: HTMLDivElement | null) => {
+      playedPileRefs.current[pileIndex] = element;
+    },
+    [],
+  );
+
+  const scratchSlotRef = useCallback(
+    (scratchIndex: number) => (element: HTMLDivElement | null) => {
+      scratchSlotRefs.current[scratchIndex] = element;
+    },
+    [],
+  );
   const canDrag =
     !privacyScreen &&
     interactive &&
@@ -252,21 +278,29 @@ export function BoardLayout({
     return decodeCardDrag(raw);
   }, []);
 
-  const handlePileDragOver = useCallback(
-    (pileIndex: number) => (event: DragEvent<HTMLDivElement>) => {
+  const closestPlayedPileIndex = useCallback((event: DragEvent<HTMLDivElement>) => {
+    return closestIndexToPoint(event.clientX, event.clientY, playedPileRefs.current);
+  }, []);
+
+  const handlePlayedPilesDragOver = useCallback(
+    (event: DragEvent<HTMLDivElement>) => {
       if (!draggedCard) {
         return;
       }
+
       event.preventDefault();
-      event.dataTransfer.dropEffect = validPileMask[pileIndex] ? 'move' : 'none';
+      const pileIndex = closestPlayedPileIndex(event);
+      const legal = pileIndex !== null && validPileMask[pileIndex];
+      event.dataTransfer.dropEffect = legal ? 'move' : 'none';
     },
-    [draggedCard, validPileMask],
+    [closestPlayedPileIndex, draggedCard, validPileMask],
   );
 
-  const handlePileDrop = useCallback(
-    (pileIndex: number) => (event: DragEvent<HTMLDivElement>) => {
+  const handlePlayedPilesDrop = useCallback(
+    (event: DragEvent<HTMLDivElement>) => {
       const payload = parseDropPayload(event);
-      if (!payload || !onPlayToPile) {
+      const pileIndex = closestPlayedPileIndex(event);
+      if (!payload || pileIndex === null || !onPlayToPile) {
         clearDrag();
         return;
       }
@@ -281,7 +315,7 @@ export function BoardLayout({
       onPlayToPile(payload.source, pileIndex);
       clearDrag();
     },
-    [clearDrag, onPlayToPile, parseDropPayload, snapshot.playedPiles],
+    [clearDrag, closestPlayedPileIndex, onPlayToPile, parseDropPayload, snapshot.playedPiles],
   );
 
   const scratchDropsForViewer = canDrag
@@ -294,18 +328,33 @@ export function BoardLayout({
 
           return isScratchDiscardTarget(scratchIndex);
         },
-        onDragOver: (scratchIndex: number) => (event: DragEvent<HTMLDivElement>) => {
+        onDragOver: (event: DragEvent<HTMLDivElement>) => {
           if (!draggedCard || draggingSource?.kind === 'deck') {
             return;
           }
 
           event.preventDefault();
-          const accept = isScratchDiscardTarget(scratchIndex);
+          const scratchIndex = closestIndexToPoint(
+            event.clientX,
+            event.clientY,
+            scratchSlotRefs.current,
+          );
+          const accept = scratchIndex !== null && isScratchDiscardTarget(scratchIndex);
           event.dataTransfer.dropEffect = accept ? 'move' : 'none';
         },
-        onDrop: (scratchIndex: number) => (event: DragEvent<HTMLDivElement>) => {
+        onDrop: (event: DragEvent<HTMLDivElement>) => {
           const payload = parseDropPayload(event);
-          if (!payload || !onDiscardToScratch || payload.source.kind === 'deck') {
+          const scratchIndex = closestIndexToPoint(
+            event.clientX,
+            event.clientY,
+            scratchSlotRefs.current,
+          );
+          if (
+            !payload ||
+            scratchIndex === null ||
+            !onDiscardToScratch ||
+            payload.source.kind === 'deck'
+          ) {
             clearDrag();
             return;
           }
@@ -325,25 +374,34 @@ export function BoardLayout({
         isCurrent={snapshot.topPlayer.seat === snapshot.currentPlayerSeat}
         drag={dragSession}
         scratchDrops={!bottomIsViewer ? scratchDropsForViewer : undefined}
+        scratchSlotRef={!bottomIsViewer ? scratchSlotRef : undefined}
         hideHands={privacyScreen}
       />
       <div className={styles.table} aria-label="Table piles">
-        <div className={styles.playedPiles}>
+        <div
+          className={styles.playedPiles}
+          onDragOver={canDrag ? handlePlayedPilesDragOver : undefined}
+          onDrop={canDrag ? handlePlayedPilesDrop : undefined}
+        >
           {snapshot.playedPiles.map((pile, index) => (
-            <Pile
+            <div
               key={`played-${index}`}
-              cards={pile}
-              dropTarget={
-                canDrag
-                  ? {
-                      active: draggedCard !== null,
-                      canAccept: Boolean(draggedCard && validPileMask[index]),
-                      onDragOver: handlePileDragOver(index),
-                      onDrop: handlePileDrop(index),
-                    }
-                  : undefined
-              }
-            />
+              ref={playedPileRef(index)}
+              className={styles.playedPileSlot}
+            >
+              <Pile
+                cards={pile}
+                dropTarget={
+                  canDrag
+                    ? {
+                        active: draggedCard !== null,
+                        canAccept: Boolean(draggedCard && validPileMask[index]),
+                        onDragOver: handlePlayedPilesDragOver,
+                      }
+                    : undefined
+                }
+              />
+            </div>
           ))}
         </div>
         <div className={styles.deckArea}>
@@ -357,6 +415,7 @@ export function BoardLayout({
         isCurrent={snapshot.bottomPlayer.seat === snapshot.currentPlayerSeat}
         drag={dragSession}
         scratchDrops={bottomIsViewer ? scratchDropsForViewer : undefined}
+        scratchSlotRef={bottomIsViewer ? scratchSlotRef : undefined}
         hideHands={privacyScreen}
       />
       {winner !== null && onPlayAgain ? (

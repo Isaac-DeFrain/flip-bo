@@ -157,6 +157,10 @@
   align-content: flex-end;
 }
 
+.playedPileSlot {
+  flex: 0 0 auto;
+}
+
 .deckArea {
   position: absolute;
   right: 0;

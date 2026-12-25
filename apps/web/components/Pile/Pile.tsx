@@ -12,7 +12,7 @@ type PileDropTarget = {
   canAccept: boolean;
   onDragOver: (event: DragEvent<HTMLDivElement>) => void;
   onDragLeave?: (event: DragEvent<HTMLDivElement>) => void;
-  onDrop: (event: DragEvent<HTMLDivElement>) => void;
+  onDrop?: (event: DragEvent<HTMLDivElement>) => void;
 };
 
 type SpendableTop = {
@@ -63,7 +63,7 @@ export function Pile({
             className={styles.dropLayer}
             onDragOver={dropTarget.onDragOver}
             onDragLeave={dropTarget.onDragLeave}
-            onDrop={dropTarget.onDrop}
+            {...(dropTarget.onDrop ? { onDrop: dropTarget.onDrop } : {})}
           />
         ) : null}
         {depth === 0 ? <div className={styles.emptySlot} aria-hidden="true" /> : null}
