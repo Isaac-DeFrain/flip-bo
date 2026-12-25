@@ -41,9 +41,6 @@
             (writeShellScriptBin "demo" ''
               exec pnpm demo
             '')
-            (writeShellScriptBin "test" ''
-              exec pnpm test
-            '')
             (writeShellScriptBin "lint" ''
               exec pnpm lint
             '')
