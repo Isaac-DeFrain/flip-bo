@@ -14,7 +14,7 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-Press **START** to create a game at `/game/[id]`. Moves are validated by the Lean engine (`ApplyMove`); legal targets come from `legal_moves` in the engine reply.
+Press **START**, adjust setup on `/game/new` (↑↓ move, ←→ change values; choices persist in `localStorage`), then play at `/game/[id]`. Moves are validated by the Lean engine (`ApplyMove`); legal targets come from `legal_moves` in the engine reply.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

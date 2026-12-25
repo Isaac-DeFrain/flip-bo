@@ -1,8 +1,9 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import Link from 'next/link';
+import { useEffect, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 
-import { startGame } from '@/app/game/actions';
 import { startGameMusicFromGesture } from '@/lib/gameAudio';
 
 type StartGameFormProps = {
@@ -11,11 +12,37 @@ type StartGameFormProps = {
 };
 
 export function StartGameForm({ className, children }: StartGameFormProps) {
+  const router = useRouter();
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' || event.repeat) {
+        return;
+      }
+
+      const active = document.activeElement;
+      if (
+        active instanceof HTMLButtonElement ||
+        active instanceof HTMLAnchorElement ||
+        active instanceof HTMLInputElement ||
+        active instanceof HTMLTextAreaElement ||
+        active instanceof HTMLSelectElement
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      startGameMusicFromGesture();
+      router.push('/game/new');
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [router]);
+
   return (
-    <form action={startGame}>
-      <button type="submit" className={className} onClick={startGameMusicFromGesture}>
-        {children}
-      </button>
-    </form>
+    <Link href="/game/new" className={className} onClick={startGameMusicFromGesture}>
+      {children}
+    </Link>
   );
 }

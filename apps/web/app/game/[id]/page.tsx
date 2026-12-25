@@ -7,9 +7,11 @@ type GamePageProps = {
   params: Promise<{ id: string }>;
 };
 
+export const instant = false;
+
 export default async function GamePage({ params }: GamePageProps) {
   const { id } = await params;
-  const initialView = await getView(id, 1);
+  const initialView = await getView(id);
 
   return (
     <Stage>

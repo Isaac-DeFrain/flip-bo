@@ -1,4 +1,5 @@
-import { CardSign, type GameStateReply } from '@flip-bo/engine-node';
+import type { GameStateReply } from '@flip-bo/engine-node/engine_pb';
+import { CardSign } from '@flip-bo/engine-node/rules_pb';
 
 import type { StoredGame } from './gameStore';
 import { GAME_MAX_PILES } from './gameConstants';
@@ -34,12 +35,12 @@ function rowFromPlayer(
     scratchPiles.push([]);
   }
 
-  const isViewer = seat === viewerSeat;
   return {
     seat,
-    hand: isViewer
-      ? { kind: 'visible', cards: handCards }
-      : { kind: 'hidden', count: handCards.length },
+    hand:
+      seat === viewerSeat
+        ? { kind: 'visible', cards: handCards }
+        : { kind: 'hidden', count: handCards.length },
     playerDeck: {
       top: deckCards[0] ? protoCardToUi(deckCards[0].sign, deckCards[0].number) : undefined,
       count: deckCards.length,
@@ -62,9 +63,9 @@ export function boardViewFromReply(
     throw new Error('GameStateReply missing state');
   }
 
-  const opponentSeat = viewerSeat === 1 ? 2 : 1;
-  const topSeat = opponentSeat;
-  const bottomSeat = viewerSeat;
+  /** Fixed pass-and-play layout: seat 1 bottom, seat 2 top (not rotated for viewer). */
+  const bottomSeat = 1;
+  const topSeat = 2;
   const playedPiles = state.playedPiles.map((pile) =>
     pile.cards.map((c) => protoCardToUi(c.sign, c.number)),
   );
@@ -89,7 +90,7 @@ export function boardViewFromReply(
     dialogText: dialogText || defaultDialog,
     currentPlayerSeat,
     viewerSeat,
-    legalMoves: reply.legalMoves
+    legalMoves: (reply.legalMoves ?? [])
       .map((m) => uiMoveFromProto(m))
       .filter((m): m is NonNullable<typeof m> => m !== null),
     winnerSeat,

@@ -19,7 +19,6 @@ type ThemeProviderProps = {
 
 export function ThemeProvider({ children }: ThemeProviderProps) {
   const theme = useSyncExternalStore<Theme>(subscribeTheme, getThemeSnapshot, () => 'dark');
-
   const value = useMemo(
     () => ({
       theme,
@@ -28,7 +27,6 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     }),
     [theme],
   );
-
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
@@ -37,6 +35,5 @@ export function useTheme(): ThemeContextValue {
   if (!value) {
     throw new Error('useTheme must be used within ThemeProvider');
   }
-
   return value;
 }

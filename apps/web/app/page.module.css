@@ -25,10 +25,20 @@
 }
 
 .start {
+  padding: 0;
+  font: inherit;
   font-size: 16px;
   line-height: 1.6;
   color: var(--color-highlight);
+  cursor: pointer;
+  background: none;
+  border: none;
   animation: blink 1s steps(2, jump-none) infinite;
+}
+
+.start:focus-visible {
+  outline: 2px solid var(--color-highlight);
+  outline-offset: 4px;
 }
 
 @keyframes blink {

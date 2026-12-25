@@ -27,20 +27,18 @@
 .startButton {
   display: block;
   width: 100%;
-  padding: 8px 12px;
+  padding: 0;
   font: inherit;
   font-size: 16px;
-  color: var(--color-text);
+  line-height: 1.6;
+  color: var(--color-highlight);
+  text-align: center;
   cursor: pointer;
-  background-color: var(--color-window-border);
-  border: 3px solid var(--color-highlight);
-}
-
-.startButton:hover {
-  background-color: var(--color-badge);
+  background: none;
+  border: none;
 }
 
 .startButton:focus-visible {
-  outline: 3px solid var(--color-highlight);
-  outline-offset: 2px;
+  outline: 2px solid var(--color-highlight);
+  outline-offset: 4px;
 }

@@ -12,11 +12,21 @@ const nextConfig: NextConfig = {
       '.js': ['.ts', '.tsx', '.js'],
     },
   },
-  webpack: (config) => {
+  webpack: (config, { isServer }) => {
     config.resolve ??= {};
     config.resolve.extensionAlias = {
       '.js': ['.ts', '.tsx', '.js'],
     };
+
+    if (!isServer) {
+      config.resolve.fallback = {
+        ...config.resolve.fallback,
+        child_process: false,
+        net: false,
+        fs: false,
+      };
+    }
+
     return config;
   },
 };

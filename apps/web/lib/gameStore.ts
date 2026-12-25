@@ -1,10 +1,13 @@
-import type { GameState, Move } from '@flip-bo/engine-node';
-import type { GameStateReply } from '@flip-bo/engine-node';
+import type { GameStateReply } from '@flip-bo/engine-node/engine_pb';
+import type { GameState, Move } from '@flip-bo/engine-node/rules_pb';
+
+import type { ViewerSeat } from './gameConfig';
 
 export type StoredGame = {
   state: GameState;
   legalMoves: Move[];
   winner?: number;
+  viewerSeat: ViewerSeat;
 };
 
 const globalForGames = globalThis as typeof globalThis & {
@@ -32,7 +35,7 @@ export function getStoredGame(id: string): StoredGame | undefined {
   return games().get(id);
 }
 
-export function setStoredGame(id: string, reply: GameStateReply): void {
+export function setStoredGame(id: string, reply: GameStateReply, viewerSeat: ViewerSeat = 1): void {
   if (!reply.state) {
     throw new Error('GameStateReply missing state');
   }
@@ -41,6 +44,7 @@ export function setStoredGame(id: string, reply: GameStateReply): void {
     state: reply.state,
     legalMoves: reply.legalMoves,
     winner: reply.winner,
+    viewerSeat,
   });
 }
 

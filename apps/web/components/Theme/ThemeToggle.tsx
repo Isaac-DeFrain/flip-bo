@@ -6,16 +6,14 @@ import { useTheme } from './ThemeProvider';
 
 export function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();
-  const nextLabel = theme === 'dark' ? 'LIGHT' : 'DARK';
-
   return (
     <button
       type="button"
       className={chrome.toggle}
       onClick={toggleTheme}
-      aria-label={`Switch to ${nextLabel.toLowerCase()} mode`}
+      aria-label={`Switch to ${theme} mode`}
     >
-      {nextLabel}
+      {theme}
     </button>
   );
 }

@@ -17,6 +17,7 @@ export function getThemeSnapshot(): Theme {
   if (fromDom === 'light') {
     return 'light';
   }
+
   if (fromDom === 'dark') {
     return 'dark';
   }
