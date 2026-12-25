@@ -1,4 +1,4 @@
-import type { BoardSnapshot, UiCard, UiMove } from './uiTypes';
+import type { BoardSnapshot, UiMove } from './uiTypes';
 import { cardsEqual } from './cardEqual';
 
 export function winnerSeat(snapshot: BoardSnapshot): number | null {
@@ -9,25 +9,22 @@ export function canInteractAsViewer(snapshot: BoardSnapshot): boolean {
   return winnerSeat(snapshot) === null && snapshot.currentPlayerSeat === snapshot.viewerSeat;
 }
 
-export function uiMoveMatchesCard(move: UiMove, card: UiCard): boolean {
-  if (move.kind === 'discard') {
-    return cardsEqual(move.card, card);
-  }
-  return cardsEqual(move.card, card);
-}
+export function pickLegalMove(legalMoves: UiMove[], candidate: UiMove): UiMove | null {
+  return (
+    legalMoves.find((m) => {
+      if (m.kind !== candidate.kind || !cardsEqual(m.card, candidate.card)) {
+        return false;
+      }
 
-export function findLegalPlayOnPile(moves: UiMove[], card: UiCard, pileIndex: number): boolean {
-  return moves.some(
-    (m) => m.kind === 'playCard' && m.pileIndex === pileIndex && uiMoveMatchesCard(m, card),
-  );
-}
+      if (m.kind === 'discard' && candidate.kind === 'discard') {
+        return Number(m.scratchIndex) === Number(candidate.scratchIndex);
+      }
 
-export function findLegalDiscardOnScratch(
-  moves: UiMove[],
-  card: UiCard,
-  scratchIndex: number,
-): boolean {
-  return moves.some(
-    (m) => m.kind === 'discard' && m.scratchIndex === scratchIndex && uiMoveMatchesCard(m, card),
+      if (m.kind === 'playCard' && candidate.kind === 'playCard') {
+        return Number(m.pileIndex) === Number(candidate.pileIndex);
+      }
+
+      return false;
+    }) ?? null
   );
 }

@@ -1,42 +1,37 @@
 import type { DragEvent } from 'react';
 
 import { Card } from '@/components/Card/Card';
-import type { CardSpendSource } from '@/lib/cardDrag';
-import { sourcesEqual, startSpendableDrag } from '@/lib/spendableDrag';
+import { formatCardLabel } from '@/lib/cardDisplay';
+import type { CardDragHandlers, CardSpendSource } from '@/lib/cardDrag';
 import type { UiCard } from '@/lib/uiTypes';
 
 type SpendableCardProps = {
   card: UiCard;
   source: CardSpendSource;
-  draggable: boolean;
-  draggingSource: CardSpendSource | null;
-  onDragStart: (card: UiCard, source: CardSpendSource) => void;
-  onDragEnd: () => void;
+  drag?: CardDragHandlers;
   selected?: boolean;
 };
 
-export function SpendableCard({
-  card,
-  source,
-  draggable,
-  draggingSource,
-  onDragStart,
-  onDragEnd,
-  selected = false,
-}: SpendableCardProps) {
-  const dragging = draggingSource !== null && sourcesEqual(draggingSource, source);
+export function SpendableCard({ card, source, drag, selected = false }: SpendableCardProps) {
+  if (!drag) {
+    return <Card variant="face" card={card} selected={selected} />;
+  }
+
+  const onDragStart = (event: DragEvent<HTMLDivElement>) => {
+    event.dataTransfer.effectAllowed = 'move';
+    // Firefox only starts a drag when data is set.
+    event.dataTransfer.setData('text/plain', formatCardLabel(card));
+    drag.onDragStart(card, source);
+  };
 
   return (
     <Card
       variant="face"
       card={card}
       selected={selected}
-      draggable={draggable}
-      dragging={dragging}
-      onDragStart={(event: DragEvent<HTMLDivElement>) =>
-        startSpendableDrag(event, card, source, draggable, onDragStart)
-      }
-      onDragEnd={() => onDragEnd()}
+      draggable
+      onDragStart={onDragStart}
+      onDragEnd={drag.onDragEnd}
     />
   );
 }

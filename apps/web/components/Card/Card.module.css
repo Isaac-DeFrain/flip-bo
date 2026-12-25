@@ -63,7 +63,3 @@
 .draggable:active {
   cursor: grabbing;
 }
-
-.dragging {
-  opacity: 0.45;
-}

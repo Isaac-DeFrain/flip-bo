@@ -1,31 +1,21 @@
-import type { DragEvent } from 'react';
-
 import { Card } from '@/components/Card/Card';
 import { SpendableCard } from '@/components/SpendableCard/SpendableCard';
-import type { CardSpendSource } from '@/lib/cardDrag';
+import type { CardDragHandlers, CardSpendSource } from '@/lib/cardDrag';
 import type { UiCard } from '@/lib/uiTypes';
 
 import styles from './Pile.module.css';
 
-type PileDropTarget = {
-  active: boolean;
-  canAccept: boolean;
-  onDragOver: (event: DragEvent<HTMLDivElement>) => void;
-  onDragLeave?: (event: DragEvent<HTMLDivElement>) => void;
-  onDrop?: (event: DragEvent<HTMLDivElement>) => void;
-};
-
+/** Makes the top card draggable as a spend from `source`. */
 type SpendableTop = {
-  card: UiCard;
   source: CardSpendSource;
-  draggable: boolean;
-  draggingSource: CardSpendSource | null;
-  onDragStart: (card: UiCard, source: CardSpendSource) => void;
-  onDragEnd: () => void;
+  drag: CardDragHandlers;
 };
 
-/** Vertical offset per card in a reveal stack; exposes the 8px corner index on the card below. */
-const REVEAL_STACK_STEP_PX = 12;
+/**
+ * Vertical offset per card in a reveal stack; the top card sits lowest, leaving the corner index
+ * (2px border + 3px offset + 8px glyph) of each card below visible.
+ */
+const REVEAL_STACK_STEP_PX = 14;
 
 type PileProps = {
   cards: UiCard[];
@@ -33,7 +23,6 @@ type PileProps = {
   compact?: boolean;
   /** Show every card face with a vertical offset (scratch piles). */
   revealStack?: boolean;
-  dropTarget?: PileDropTarget;
   spendableTop?: SpendableTop;
 };
 
@@ -42,7 +31,6 @@ export function Pile({
   label,
   compact = false,
   revealStack = false,
-  dropTarget,
   spendableTop,
 }: PileProps) {
   const depth = cards.length;
@@ -58,14 +46,6 @@ export function Pile({
         className={`${styles.stack}${revealStack ? ` ${styles.stackReveal}` : ''}`}
         style={stackMinHeight !== undefined ? { minHeight: stackMinHeight } : undefined}
       >
-        {dropTarget?.active ? (
-          <div
-            className={styles.dropLayer}
-            onDragOver={dropTarget.onDragOver}
-            onDragLeave={dropTarget.onDragLeave}
-            {...(dropTarget.onDrop ? { onDrop: dropTarget.onDrop } : {})}
-          />
-        ) : null}
         {depth === 0 ? <div className={styles.emptySlot} aria-hidden="true" /> : null}
         {depth > 0
           ? cards
@@ -80,7 +60,7 @@ export function Pile({
                     : undefined;
                 const layerStyle = revealStack
                   ? {
-                      top: layerIndex * REVEAL_STACK_STEP_PX,
+                      top: (depth - 1 - layerIndex) * REVEAL_STACK_STEP_PX,
                       zIndex: isTop ? 20 : depth - layerIndex,
                     }
                   : undefined;
@@ -93,12 +73,9 @@ export function Pile({
                   >
                     {isTop && spendableTop ? (
                       <SpendableCard
-                        card={spendableTop.card}
+                        card={card}
                         source={spendableTop.source}
-                        draggable={spendableTop.draggable}
-                        draggingSource={spendableTop.draggingSource}
-                        onDragStart={spendableTop.onDragStart}
-                        onDragEnd={spendableTop.onDragEnd}
+                        drag={spendableTop.drag}
                       />
                     ) : isTop || revealStack ? (
                       <Card variant="face" card={card} />

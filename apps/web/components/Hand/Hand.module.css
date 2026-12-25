@@ -56,7 +56,3 @@
 .slotSelected {
   z-index: 5;
 }
-
-.slotDragging {
-  z-index: 10;
-}

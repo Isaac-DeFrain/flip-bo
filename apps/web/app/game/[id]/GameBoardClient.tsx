@@ -1,35 +1,20 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 
 import { BoardLayout } from '@/components/BoardLayout/BoardLayout';
-import type { CardSpendSource } from '@/lib/cardDrag';
-import type { BoardSnapshot, UiCard, UiMove } from '@/lib/uiTypes';
+import type { BoardSnapshot, UiMove } from '@/lib/uiTypes';
 
-import { getView, playMove, startGame } from '../actions';
+import { getView, playMove } from '../actions';
 
 type GameBoardClientProps = {
   gameId: string;
   initialView: BoardSnapshot;
 };
 
-function moveFromDrag(
-  card: UiCard,
-  source: CardSpendSource,
-  target: { kind: 'pile'; pileIndex: number } | { kind: 'scratch'; scratchIndex: number },
-): UiMove | null {
-  if (target.kind === 'pile') {
-    return { kind: 'playCard', pileIndex: target.pileIndex, card };
-  }
-
-  if (source.kind === 'deck') {
-    return null;
-  }
-
-  return { kind: 'discard', scratchIndex: target.scratchIndex, card };
-}
-
 export function GameBoardClient({ gameId, initialView }: GameBoardClientProps) {
+  const router = useRouter();
   const [snapshot, setSnapshot] = useState(initialView);
   const [showPassScreen, setShowPassScreen] = useState(false);
 
@@ -41,46 +26,33 @@ export function GameBoardClient({ gameId, initialView }: GameBoardClientProps) {
     setSnapshot(view);
   }, [gameId, snapshot.currentPlayerSeat]);
 
-  const applyResult = useCallback(
-    async (candidate: UiMove | null) => {
-      if (!candidate) {
-        return false;
-      }
-
-      const result = await playMove(gameId, snapshot.viewerSeat, candidate);
+  const applyMove = useCallback(
+    async (move: UiMove) => {
+      const result = await playMove(gameId, snapshot.viewerSeat, move);
       if ('error' in result) {
         setSnapshot((current) => ({ ...current, dialogText: result.error }));
-        return false;
+        return;
       }
 
       const next = result.view;
       setSnapshot(next);
-      if (next.winnerSeat === null && candidate.kind === 'discard') {
+      if (next.winnerSeat === null && move.kind === 'discard') {
         setShowPassScreen(true);
       }
-
-      return true;
     },
     [gameId, snapshot.viewerSeat],
   );
 
-  const onPlayToPile = useCallback(
-    (source: CardSpendSource, pileIndex: number, card: UiCard) => {
-      void applyResult(moveFromDrag(card, source, { kind: 'pile', pileIndex }));
+  const onMove = useCallback(
+    (move: UiMove) => {
+      void applyMove(move);
     },
-    [applyResult],
-  );
-
-  const onDiscardToScratch = useCallback(
-    (source: CardSpendSource, scratchIndex: number, card: UiCard) => {
-      void applyResult(moveFromDrag(card, source, { kind: 'scratch', scratchIndex }));
-    },
-    [applyResult],
+    [applyMove],
   );
 
   const onPlayAgain = useCallback(() => {
-    void startGame();
-  }, []);
+    router.push('/game/new');
+  }, [router]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -104,8 +76,7 @@ export function GameBoardClient({ gameId, initialView }: GameBoardClientProps) {
         void dismissPass();
       }}
       interactive
-      onPlayToPile={onPlayToPile}
-      onDiscardToScratch={onDiscardToScratch}
+      onMove={onMove}
       onPlayAgain={onPlayAgain}
     />
   );
