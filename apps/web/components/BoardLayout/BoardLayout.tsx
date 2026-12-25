@@ -8,14 +8,18 @@ import { PassScreen } from '@/components/PassScreen/PassScreen';
 import { Pile } from '@/components/Pile/Pile';
 import { SpendableCard } from '@/components/SpendableCard/SpendableCard';
 import { WinScreen } from '@/components/WinScreen/WinScreen';
-import { canInteractAsViewer, winnerSeat } from '@/lib/boardActions';
 import { cardFromDragPayload, decodeCardDrag, type CardSpendSource } from '@/lib/cardDrag';
 import { readCardDragData } from '@/lib/setCardDragData';
-import { DEMO_MAX_PILES } from '@/lib/demoRules';
+import { GAME_MAX_PILES } from '@/lib/gameConstants';
+import {
+  canInteractAsViewer,
+  findLegalDiscardOnScratch,
+  findLegalPlayOnPile,
+  winnerSeat,
+} from '@/lib/gameUi';
 import { closestIndexToPoint } from '@/lib/closestDropTarget';
-import { validPlayOnPile } from '@/lib/playRules';
-import { isScratchDiscardTarget, padScratchPiles } from '@/lib/scratchPiles';
-import type { BoardSnapshot, PilePublic, UiCard } from '@/lib/uiTypes';
+import { padScratchPiles } from '@/lib/scratchPiles';
+import type { BoardSnapshot, PilePublic, PlayerRowState, UiCard } from '@/lib/uiTypes';
 
 import styles from './BoardLayout.module.css';
 
@@ -24,8 +28,8 @@ type BoardLayoutProps = {
   showPassScreen?: boolean;
   onPassContinue?: () => void;
   interactive?: boolean;
-  onPlayToPile?: (source: CardSpendSource, pileIndex: number) => boolean;
-  onDiscardToScratch?: (source: CardSpendSource, scratchIndex: number) => boolean;
+  onPlayToPile?: (source: CardSpendSource, pileIndex: number, card: UiCard) => void;
+  onDiscardToScratch?: (source: CardSpendSource, scratchIndex: number, card: UiCard) => void;
   onPlayAgain?: () => void;
 };
 
@@ -58,12 +62,11 @@ function PlayerDeckStack({
   draggable,
   drag,
 }: {
-  deck: UiCard[];
+  deck: PlayerRowState['playerDeck'];
   draggable: boolean;
   drag: DragSession;
 }) {
-  const count = deck.length;
-  const top = deck[0];
+  const { top, count } = deck;
   const source: CardSpendSource = { kind: 'deck' };
 
   return (
@@ -125,7 +128,6 @@ function PlayerRow({
         : { kind: 'hidden' as const, count: row.hand.cards.length };
 
   const canSpend = Boolean(drag && isViewer && isCurrent && !hideHands && hand.kind === 'visible');
-
   const idleDrag: DragSession = {
     draggingSource: null,
     onCardDragStart: () => undefined,
@@ -146,7 +148,7 @@ function PlayerRow({
           onDragOver={scratchDrops?.onDragOver}
           onDrop={scratchDrops?.onDrop}
         >
-          {Array.from({ length: DEMO_MAX_PILES }, (_, scratchIndex) => {
+          {Array.from({ length: GAME_MAX_PILES }, (_, scratchIndex) => {
             const scratchTop = scratchPiles[scratchIndex]?.[0];
             const scratchSource: CardSpendSource = { kind: 'scratch', pileIndex: scratchIndex };
             return (
@@ -230,7 +232,6 @@ export function BoardLayout({
     },
     [],
   );
-
   const scratchSlotRef = useCallback(
     (scratchIndex: number) => (element: HTMLDivElement | null) => {
       scratchSlotRefs.current[scratchIndex] = element;
@@ -247,8 +248,11 @@ export function BoardLayout({
     if (!draggedCard) {
       return [];
     }
-    return snapshot.playedPiles.map((pile) => validPlayOnPile(pile, draggedCard));
-  }, [draggedCard, snapshot.playedPiles]);
+
+    return snapshot.playedPiles.map((_, index) =>
+      findLegalPlayOnPile(snapshot.legalMoves, draggedCard, index),
+    );
+  }, [draggedCard, snapshot.legalMoves, snapshot.playedPiles]);
 
   const clearDrag = useCallback(() => {
     setDraggedCard(null);
@@ -305,17 +309,16 @@ export function BoardLayout({
         return;
       }
 
-      const pile = snapshot.playedPiles[pileIndex];
       const card = cardFromDragPayload(payload);
-      if (!pile || !validPlayOnPile(pile, card)) {
+      if (!findLegalPlayOnPile(snapshot.legalMoves, card, pileIndex)) {
         clearDrag();
         return;
       }
 
-      onPlayToPile(payload.source, pileIndex);
+      onPlayToPile(payload.source, pileIndex, card);
       clearDrag();
     },
-    [clearDrag, closestPlayedPileIndex, onPlayToPile, parseDropPayload, snapshot.playedPiles],
+    [clearDrag, closestPlayedPileIndex, onPlayToPile, parseDropPayload, snapshot.legalMoves],
   );
 
   const scratchDropsForViewer = canDrag
@@ -326,7 +329,7 @@ export function BoardLayout({
             return false;
           }
 
-          return isScratchDiscardTarget(scratchIndex);
+          return findLegalDiscardOnScratch(snapshot.legalMoves, draggedCard, scratchIndex);
         },
         onDragOver: (event: DragEvent<HTMLDivElement>) => {
           if (!draggedCard || draggingSource?.kind === 'deck') {
@@ -339,7 +342,9 @@ export function BoardLayout({
             event.clientY,
             scratchSlotRefs.current,
           );
-          const accept = scratchIndex !== null && isScratchDiscardTarget(scratchIndex);
+          const accept =
+            scratchIndex !== null &&
+            findLegalDiscardOnScratch(snapshot.legalMoves, draggedCard, scratchIndex);
           event.dataTransfer.dropEffect = accept ? 'move' : 'none';
         },
         onDrop: (event: DragEvent<HTMLDivElement>) => {
@@ -349,6 +354,7 @@ export function BoardLayout({
             event.clientY,
             scratchSlotRefs.current,
           );
+
           if (
             !payload ||
             scratchIndex === null ||
@@ -359,7 +365,13 @@ export function BoardLayout({
             return;
           }
 
-          onDiscardToScratch(payload.source, scratchIndex);
+          const card = cardFromDragPayload(payload);
+          if (!findLegalDiscardOnScratch(snapshot.legalMoves, card, scratchIndex)) {
+            clearDrag();
+            return;
+          }
+
+          onDiscardToScratch(payload.source, scratchIndex, card);
           clearDrag();
         },
       }
@@ -405,7 +417,7 @@ export function BoardLayout({
           ))}
         </div>
         <div className={styles.deckArea}>
-          <TablePile label="draw" pile={{ count: snapshot.drawPile.length }} />
+          <TablePile label="draw" pile={{ count: snapshot.drawCount }} />
         </div>
       </div>
       <PlayerRow

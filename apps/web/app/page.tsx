@@ -1,4 +1,4 @@
-import { GameStartLink } from '@/components/Music/GameStartLink';
+import { StartGameForm } from '@/components/StartGameForm';
 import { Stage } from '@/components/Stage/Stage';
 
 import styles from './page.module.css';
@@ -19,9 +19,7 @@ export default function Home() {
             </span>
           ))}
         </h1>
-        <GameStartLink href="/game/demo" className={styles.start}>
-          START
-        </GameStartLink>
+        <StartGameForm className={styles.start}>START</StartGameForm>
       </main>
     </Stage>
   );

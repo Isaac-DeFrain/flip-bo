@@ -2,12 +2,16 @@ import { create } from '@bufbuild/protobuf';
 import { callEngine, GameRulesRequestSchema, RequestSchema } from '@flip-bo/engine-node';
 import { NextResponse } from 'next/server';
 
+import { getEngineSupervisor } from '@/lib/engine';
+
 export async function GET() {
   try {
+    const addr = await getEngineSupervisor().addr();
     const response = await callEngine(
       create(RequestSchema, {
         payload: { case: 'gameRules', value: create(GameRulesRequestSchema) },
       }),
+      { addr },
     );
 
     if (response.payload.case !== 'gameRules' || !response.payload.value.rules) {

@@ -14,7 +14,7 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-The interactive demo board is at `/game/demo`: drag from your hand or player deck top onto legal table piles; completing a pile with a 12 sends it to discard; drag a hand card to scratch to end your turn and pass the device (rules in `lib/playRules.ts`, aligned with the Lean engine).
+Press **START** to create a game at `/game/[id]`. Moves are validated by the Lean engine (`ApplyMove`); legal targets come from `legal_moves` in the engine reply.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
