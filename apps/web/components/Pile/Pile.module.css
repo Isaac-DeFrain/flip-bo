@@ -43,6 +43,26 @@
   width: 48px;
 }
 
+.layerFace {
+  position: relative;
+  width: 48px;
+}
+
+.runCount {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 21;
+  min-width: 18px;
+  padding: 2px 4px;
+  font-size: 8px;
+  line-height: 1;
+  text-align: center;
+  color: var(--color-badge-text);
+  background-color: var(--color-badge);
+  border: 2px solid var(--color-window-border);
+}
+
 .top {
   z-index: 20;
 }

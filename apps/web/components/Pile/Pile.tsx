@@ -1,6 +1,7 @@
 import { Card } from '@/components/Card/Card';
 import { SpendableCard } from '@/components/SpendableCard/SpendableCard';
 import type { CardDragHandlers, CardSpendSource } from '@/lib/cardDrag';
+import { scratchStackRuns } from '@/lib/scratchPiles';
 import type { UiCard } from '@/lib/uiTypes';
 
 import styles from './Pile.module.css';
@@ -34,8 +35,10 @@ export function Pile({
   spendableTop,
 }: PileProps) {
   const depth = cards.length;
+  const revealRuns = revealStack && depth > 0 ? scratchStackRuns(cards) : null;
+  const layerCount = revealRuns ? revealRuns.length : depth;
   const stackMinHeight =
-    revealStack && depth > 0 ? 64 + (depth - 1) * REVEAL_STACK_STEP_PX : undefined;
+    revealStack && layerCount > 0 ? 64 + (layerCount - 1) * REVEAL_STACK_STEP_PX : undefined;
 
   return (
     <div
@@ -47,7 +50,44 @@ export function Pile({
         style={stackMinHeight !== undefined ? { minHeight: stackMinHeight } : undefined}
       >
         {depth === 0 ? <div className={styles.emptySlot} aria-hidden="true" /> : null}
-        {depth > 0
+        {revealRuns
+          ? revealRuns
+              .slice()
+              .reverse()
+              .map((run, reverseIndex) => {
+                const layerIndex = layerCount - 1 - reverseIndex;
+                const isTop = layerIndex === 0;
+
+                return (
+                  <div
+                    key={`${run.card.sign}-${run.card.number}-run-${layerIndex}`}
+                    className={`${styles.layer}${isTop ? ` ${styles.top}` : ''}`}
+                    style={{
+                      top: (layerCount - 1 - layerIndex) * REVEAL_STACK_STEP_PX,
+                      zIndex: isTop ? 20 : layerCount - layerIndex,
+                    }}
+                  >
+                    <div className={styles.layerFace}>
+                      {isTop && spendableTop ? (
+                        <SpendableCard
+                          card={run.card}
+                          source={spendableTop.source}
+                          drag={spendableTop.drag}
+                        />
+                      ) : (
+                        <Card variant="face" card={run.card} />
+                      )}
+                      {run.count > 1 ? (
+                        <span className={styles.runCount} aria-hidden="true">
+                          {run.count}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })
+          : null}
+        {!revealRuns && depth > 0
           ? cards
               .slice()
               .reverse()
@@ -55,21 +95,14 @@ export function Pile({
                 const layerIndex = depth - 1 - reverseIndex;
                 const isTop = layerIndex === 0;
                 const presetLayer =
-                  !revealStack && layerIndex < 6
+                  layerIndex < 6
                     ? (styles[`layer${layerIndex}` as keyof typeof styles] as string | undefined)
                     : undefined;
-                const layerStyle = revealStack
-                  ? {
-                      top: (depth - 1 - layerIndex) * REVEAL_STACK_STEP_PX,
-                      zIndex: isTop ? 20 : depth - layerIndex,
-                    }
-                  : undefined;
 
                 return (
                   <div
                     key={`${card.sign}-${card.number}-${layerIndex}`}
                     className={`${styles.layer}${presetLayer ? ` ${presetLayer}` : ''}${isTop ? ` ${styles.top}` : ''}`}
-                    style={layerStyle}
                   >
                     {isTop && spendableTop ? (
                       <SpendableCard
@@ -77,7 +110,7 @@ export function Pile({
                         source={spendableTop.source}
                         drag={spendableTop.drag}
                       />
-                    ) : isTop || revealStack ? (
+                    ) : isTop ? (
                       <Card variant="face" card={card} />
                     ) : (
                       <div className={styles.peek} aria-hidden="true" />
