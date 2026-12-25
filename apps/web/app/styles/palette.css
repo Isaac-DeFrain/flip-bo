@@ -23,8 +23,6 @@
   --play-shadow: #100818;
   --play-badge: #302850;
   --play-badge-text: #f8f0ff;
-
-  --stage-scale: 1;
 }
 
 :root,
@@ -48,17 +46,4 @@
   --color-window-highlight: #2a1848;
   --color-highlight: #c09000;
   --color-shadow: #b8a8c8;
-}
-
-/* Integer scale steps; require height so the scaled stage fits the viewport (448px × scale + page padding). */
-@media (min-width: 768px) and (min-height: 920px) {
-  :root {
-    --stage-scale: 2;
-  }
-}
-
-@media (min-width: 1152px) and (min-height: 1368px) {
-  :root {
-    --stage-scale: 3;
-  }
 }
