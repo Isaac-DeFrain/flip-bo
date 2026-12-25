@@ -2,6 +2,9 @@
   --board-edge-padding: 6px;
   --board-identity-col: 48px;
   --card-width: 48px;
+  --card-height: 64px;
+  /* Gap from scratch piles to the nearest top/bottom board edge */
+  --board-scratch-edge-gap: calc(var(--card-height) * 2 / 3);
   --board-table-pile-gap: 10px;
   --board-scratch-pile-gap: calc(var(--board-table-pile-gap) / 2);
   /* 4 scratch slots + 3 gaps (CONFIG_LIMITS.maxPiles.max) */
@@ -78,6 +81,10 @@
   width: var(--board-scratch-col);
   min-width: 0;
   margin-left: calc(var(--card-width) / 2 - 4px);
+}
+
+.rowBottom .scratchArea {
+  margin-bottom: var(--board-scratch-edge-gap);
 }
 
 .scratchSlot {
