@@ -36,6 +36,17 @@ def sampleTurn : List WireMove :=
 #guard decodeMove (encodeMove samplePlayCard) == some samplePlayCard
 #guard decodeTurn (encodeTurn sampleTurn) == sampleTurn
 
+def sampleApplyMoveRequestBytes : ByteArray :=
+  encodeSubmessage 5 <|
+    encodeSubmessage 1 (encodeGameStateFull sampleState) ++
+      encodeSubmessage 2 (encodeMove sampleDiscard)
+
+#guard match decodeRequest sampleApplyMoveRequestBytes with
+  | .applyMove st m =>
+    encodeGameStateFull st == encodeGameStateFull sampleState &&
+      encodeMove m == encodeMove sampleDiscard
+  | _ => false
+
 def runIO : IO Unit := do
   match wireToState (stateToWire sampleState) with
   | none => throw (IO.userError "wireToState ∘ stateToWire failed")

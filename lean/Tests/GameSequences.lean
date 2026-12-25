@@ -79,7 +79,7 @@ example : validPlayOnPile [card₁ .Pos] (card₂ .Pos) = true := rfl
 example : validPlayOnPile [card₁ .Pos] (card₂ .Neg) = false := rfl
 
 def st₀ : State :=
-  mkState [card₁ .Pos, card₁ .Neg] fillerDeck [] (Lcg.ofSeed 7)
+  mkState [card₁ .Pos, card₁ .Neg] fillerDeck fillerDeck (Lcg.ofSeed 7)
 
 #guard legalMoves st₀ |>.all (legalMove st₀ ·)
 #guard (legalMoves st₀).contains (.playCard pile₀ (card₁ .Pos))
@@ -96,7 +96,7 @@ def invalidCard : Turn :=
   [.playCard pile₀ (card₁ .Pos), .playCard pile₁ (card₁ .Pos)]
 
 def stMax : State :=
-  mkState [card₁ .Pos, card₂ .Pos, card₁ .Neg] fillerDeck [] (Lcg.ofSeed 9)
+  mkState [card₁ .Pos, card₂ .Pos, card₁ .Neg] fillerDeck fillerDeck (Lcg.ofSeed 9)
 
 /-- Player deck top `Pos`, hidden `Neg` below (`pileTop` = head); only top is playable without the hand. -/
 def stDeckTopOnly : State :=
@@ -116,7 +116,7 @@ def scratchWithTop : Vector (List Card) testRules.maxPiles :=
   Game.emptyPiles testRules |>.set pile₀ [card₁ .Pos, card₁ .Neg]
 
 def stScratchTopOnly : State :=
-  { mkState [] fillerDeck [] (Lcg.ofSeed 2) with
+  { mkState [] fillerDeck fillerDeck (Lcg.ofSeed 2) with
     playerScratchPiles := fun _ => scratchWithTop }
 
 #guard (legalMoves stScratchTopOnly).contains (.playCard pile₀ (card₁ .Pos))
@@ -178,6 +178,13 @@ def afterReshuffleTopUp :=
 #guard afterReshuffleTopUp.discardPile == []
 #guard afterReshuffleTopUp.drawPile == []
 #guard (afterReshuffleTopUp.playerHand player₀).length == 3
+
+def stWithWinner : State :=
+  { mkState [card₁ .Pos] [] [] (Lcg.ofSeed 0) with
+    playerDeck := fun _ => [] }
+
+#guard State.winner? stWithWinner |>.isSome
+#guard (legalMoves stWithWinner).isEmpty
 
 def stPerspective : State :=
   mkState [card₁ .Pos, card₁ .Neg] fillerDeck [card₁ .Pos, card₁ .Neg] (Lcg.ofSeed 3)

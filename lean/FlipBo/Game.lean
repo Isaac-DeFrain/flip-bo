@@ -120,6 +120,9 @@ def hasWon {rules ρ} [Rng ρ] (st : Game.State ρ rules) (player : Player rules
     Bool :=
   (st.playerDeck player).isEmpty
 
+def winner? {rules ρ} [Rng ρ] (st : Game.State ρ rules) : Option (Player rules.numPlayers) :=
+  (List.finRange rules.numPlayers).find? (st.hasWon ·)
+
 end State
 
 /-- Table pile (`playedCards` stack): empty piles accept only `1`; otherwise same-sign `+1` or opposite-sign same value. -/
@@ -372,16 +375,19 @@ def legalMove {rules ρ} [Rng ρ] (st : Game.State ρ rules) (m : Move rules) : 
     st.legalPlayCard pile card
 
 def legalMoves {rules ρ} [Rng ρ] (st : Game.State ρ rules) : List (Move rules) :=
-  let hand := st.playerHand st.currentPlayer
-  let deck := st.playerDeck st.currentPlayer
-  let scratch := st.playerScratchPiles st.currentPlayer
-  let cards := playableCards hand deck scratch
-  let piles := List.finRange rules.maxPiles
-  let scratchPiles := List.finRange rules.maxPiles
-  let candidates :=
-    cards.flatMap fun card =>
-      scratchPiles.map (Move.discard · card) ++ piles.map fun pile => Move.playCard pile card
-  candidates.filter (st.legalMove ·)
+  if st.winner?.isSome then
+    []
+  else
+    let hand := st.playerHand st.currentPlayer
+    let deck := st.playerDeck st.currentPlayer
+    let scratch := st.playerScratchPiles st.currentPlayer
+    let cards := playableCards hand deck scratch
+    let piles := List.finRange rules.maxPiles
+    let scratchPiles := List.finRange rules.maxPiles
+    let candidates :=
+      cards.flatMap fun card =>
+        scratchPiles.map (Move.discard · card) ++ piles.map fun pile => Move.playCard pile card
+    candidates.filter (st.legalMove ·)
 
 def applyPlayCardM {rules ρ} [Rng ρ] (pile : PileNumber rules) (card : Card rules) : GameM ρ rules Unit := do
   let st ← get

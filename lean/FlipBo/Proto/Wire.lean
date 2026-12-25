@@ -28,6 +28,7 @@ inductive Request where
   | gameRules
   | newGame (seed : Nat)
   | applyTurn (state : WireState) (turn : WireTurn)
+  | applyMove (state : WireState) (move : WireMove)
   | unknown
 
 inductive Response where
@@ -44,6 +45,19 @@ def decodeNewGameSeed (bs : ByteArray) : Option Nat := do
         pure n.toNat
     else
       pure acc
+
+def decodeApplyMoveRequest (bs : ByteArray) : Option (WireState × WireMove) := do
+  let (state?, move?) : Option WireState × Option WireMove ←
+    foldFields bs 0 bs.size (none, none) fun (state?, move?) fieldNum wireType payload =>
+      if fieldNum == 1 && wireType == 2 then
+        pure (decodeGameStateFull payload, move?)
+      else if fieldNum == 2 && wireType == 2 then
+        pure (state?, decodeMove payload)
+      else
+        pure (state?, move?)
+  let st ← state?
+  let move ← move?
+  pure (st, move)
 
 def decodeApplyTurnRequest (bs : ByteArray) : Option (WireState × WireTurn) := do
   let (state?, turn?) : Option WireState × Option WireTurn ←
@@ -84,6 +98,10 @@ partial def decodeRequestBody (found : Request) : Decoder Request := do
             match decodeApplyTurnRequest payload with
             | some (st, turn) => Request.applyTurn st turn
             | none => found
+          else if fieldNum == 5 then
+            match decodeApplyMoveRequest payload with
+            | some (st, move) => Request.applyMove st move
+            | none => found
           else found
         decodeRequestBody next
     else
@@ -101,9 +119,13 @@ structure EngineError where
   message : String
 
 def encodeGameStateReply (st : WireState) : ByteArray :=
+  let legal := Game.State.legalMoves st
   let body :=
-    encodeSubmessage 1 (encodeGameStateFull st)
-  body
+    encodeSubmessage 1 (encodeGameStateFull st) ++
+      encodeMovesField 2 legal
+  match Game.State.winner? st with
+  | none => body
+  | some player => body ++ encodeUInt32Field 3 (UInt32.ofNat player.val)
 
 def encodeResponse (resp : Response) : ByteArray :=
   match resp with
@@ -134,6 +156,13 @@ def handle (req : Request) : Except EngineError Response :=
     match Game.State.runTurnE st turn with
     | .ok st' => .ok (.gameState st')
     | .error err => .error { code := "illegal_turn", message := MoveError.message err }
+  | .applyMove st move =>
+    match Game.State.winner? st with
+    | some _ => .error { code := "game_over", message := "game already has a winner" }
+    | none =>
+      match Game.State.runGame st (Game.State.applyMoveM move) with
+      | .ok st' => .ok (.gameState st')
+      | .error err => .error { code := "illegal_move", message := MoveError.message err }
   | .unknown => .error { code := "bad_request", message := "unrecognized or empty request" }
 
 def handleRequest (req : Request) : Response :=

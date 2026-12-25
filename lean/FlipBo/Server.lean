@@ -5,6 +5,10 @@ import FlipBo.Proto.Wire
 
 namespace FlipBo
 
+structure ServeConfig where
+  port : UInt16 := 0
+  watchStdin : Bool := false
+
 open Std.Async
 open Std.Net
 open FlipBo.Proto
@@ -106,12 +110,24 @@ def socketAddressPort (addr : SocketAddress) : Option UInt16 :=
   | .v4 sa => some sa.port
   | .v6 sa => some sa.port
 
+partial def drainStdin (stdin : IO.FS.Stream) : IO Unit := do
+  let buf ← stdin.read 4096
+  if buf.isEmpty then
+    IO.Process.exit 0
+  else
+    drainStdin stdin
+
+def startStdinWatcher : IO Unit := do
+  drainStdin (← IO.getStdin)
+
 /-- Bind loopback; `port` 0 picks an ephemeral port. Logs `ENGINE_PORT=<n>` on stderr. -/
-def runServer (hostPort : UInt16) : IO UInt32 := do
+def runServer (cfg : ServeConfig) : IO UInt32 := do
+  if cfg.watchStdin then
+    discard <| IO.asTask startStdinWatcher
   Async.block do
     let server ← TCP.Socket.Server.mk
     let v4 : SocketAddress :=
-      .v4 { addr := IPv4Addr.ofParts 127 0 0 1, port := hostPort }
+      .v4 { addr := IPv4Addr.ofParts 127 0 0 1, port := cfg.port }
     server.bind v4
     server.listen 32
     match socketAddressPort (← server.getSockName) with

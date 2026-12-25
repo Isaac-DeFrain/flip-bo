@@ -268,6 +268,9 @@ def decodeMove (bs : ByteArray) : Option WireMove := do
 def encodeTurn (turn : List WireMove) : ByteArray :=
   turn.foldl (fun acc m => bytesAppend acc (encodeSubmessage 1 (encodeMove m))) ByteArray.empty
 
+def encodeMovesField (fieldNum : UInt64) (moves : List WireMove) : ByteArray :=
+  moves.foldl (fun acc m => bytesAppend acc (encodeSubmessage fieldNum (encodeMove m))) ByteArray.empty
+
 def decodeMovesRepeated (bs : ByteArray) : List WireMove :=
   decodeRepeated bs 1 decodeMove
 
