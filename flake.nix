@@ -10,6 +10,9 @@
     flake-utils.lib.eachDefaultSystem (system:
       let
         pkgs = import nixpkgs { inherit system; };
+        ensureElanDefault = pkgs.writeShellScriptBin "ensure-elan-default" (
+          builtins.readFile "${self}/scripts/ensure-elan-default.sh"
+        );
         src = pkgs.lib.cleanSourceWith {
           src = ./.;
           filter = path: type:
@@ -25,7 +28,12 @@
       in
       {
         devShells.default = pkgs.mkShell {
+          shellHook = ''
+            ensure-elan-default
+          '';
+
           packages = with pkgs; [
+            ensureElanDefault
             elan
             nodejs
             pnpm
