@@ -12,6 +12,7 @@
 
 ## Development
 
+- `nix build` — hermetic Lean build; binary at `./result/bin/flip-bo-engine` (also `packages.flip-bo-engine`).
 - `nix develop -c pnpm demo` — Next.js only. The web app **spawns and supervises** `flip-bo-engine` on an ephemeral port (build Lean first with `pnpm build:lean` or use `pnpm dev`).
 - `nix develop -c pnpm dev` — builds Lean, runs `pnpm engine` and `pnpm demo` together (set `FLIP_BO_ENGINE_ADDR` so the web app uses the standalone daemon).
 - `FLIP_BO_ENGINE_ADDR=127.0.0.1:PORT` — use an engine you started yourself (`pnpm engine` / `lake -d lean exe flip-bo-engine serve`).

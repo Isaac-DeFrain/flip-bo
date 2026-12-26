@@ -1,3 +1,4 @@
+# node/ts
 node_modules/
 .pnpm-store/
 .next/
@@ -7,13 +8,17 @@ dist/
 .env
 .env.*
 
+coverage/
+.vitest/
+
+# lean
 lean/.lake/
 lean/build/
 lean/lake-packages/
 
-coverage/
-.vitest/
+# nix
+result
 
+# misc
 .DS_Store
-
 .direnv

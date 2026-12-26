@@ -41,17 +41,17 @@ flowchart LR
 
 ## Repository layout
 
-| Path                                   | Purpose                                                                |
-| -------------------------------------- | ---------------------------------------------------------------------- |
-| `flake.nix`                            | `flake-utils` + `nixpkgs`; `devShell`: `elan`, `nodejs`, `pnpm`, `buf` |
-| `proto/flip_bo/rules/v1/rules.proto`   | Domain types: `Rules`, `Card`, `Move`, `Turn`                          |
-| `proto/flip_bo/engine/v1/engine.proto` | RPC `Ping`, `GameRulesRequest`, `oneof` request/response               |
-| `buf.yaml`, `buf.gen.yaml`             | Generate TS into `packages/engine-node/src/gen/`                       |
-| `lean/`                                | Lake project, `flip-bo-engine` + `flip-bo-tests` executables           |
-| `packages/engine-node/`                | TCP client, framing, `startEngine`, `callEngine` (planned)             |
-| `apps/web/`                            | Next.js App Router, CSS Modules, 16-bit UI (planned)                   |
-| `scripts/`                             | `fmt`, `lint`, `engine-smoke.mjs`, `pre-commit` hook                   |
-| `package.json`, `pnpm-workspace.yaml`  | Root scripts and workspace                                             |
+| Path                                   | Purpose                                                                                               |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `flake.nix`                            | `flake-utils` + `nixpkgs`; `devShell`: `elan`, `nodejs`, `pnpm`, `buf`, `nixfmt`, `statix`, `deadnix` |
+| `proto/flip_bo/rules/v1/rules.proto`   | Domain types: `Rules`, `Card`, `Move`, `Turn`                                                         |
+| `proto/flip_bo/engine/v1/engine.proto` | RPC `Ping`, `GameRulesRequest`, `oneof` request/response                                              |
+| `buf.yaml`, `buf.gen.yaml`             | Generate TS into `packages/engine-node/src/gen/`                                                      |
+| `lean/`                                | Lake project, `flip-bo-engine` + `flip-bo-tests` executables                                          |
+| `packages/engine-node/`                | TCP client, framing, `startEngine`, `callEngine` (planned)                                            |
+| `apps/web/`                            | Next.js App Router, CSS Modules, 16-bit UI (planned)                                                  |
+| `scripts/`                             | `fmt`, `lint`, `engine-smoke.mjs`, `pre-commit` hook                                                  |
+| `package.json`, `pnpm-workspace.yaml`  | Root scripts and workspace                                                                            |
 
 ---
 
@@ -278,7 +278,7 @@ public/sprites/             card back, frame, felt (pixel PNGs)
 1. **Lean `flip-bo-tests`:** `lake -d lean exe flip-bo-tests` — `#guard` assertions on turn sequences under tiny `testRules`.
 2. **Node `scripts/engine-smoke.mjs`:** spawn engine, framed `Ping` / `GameRules` / bad request on one TCP connection (raw bytes, no TS codegen yet).
 3. **Root `pnpm test`:** `build:lean` → `flip-bo-tests` → `engine-smoke.mjs`.
-4. **`nix flake check`:** `checks.lean-ts` layout smoke (`lean/`, `proto/`, buf config). Full lake + `pnpm test` locally via **Verification** below.
+4. **`nix build`:** hermetic Lean engine package (`packages.flip-bo-engine`). Full lake + `pnpm test` locally via **Verification** below.
 
 Future: Vitest `globalSetup` with `startEngine()` when `engine-node` lands.
 
@@ -293,8 +293,8 @@ Frontend:
 ## Nix flake
 
 - Inputs: `nixpkgs` (25.11), `flake-utils`.
-- `flake-utils.lib.eachDefaultSystem` → `devShells.default`, `checks.lean-ts`.
-- Defer `leanPackages.buildLakePackage` until Lake dependencies grow.
+- `flake-utils.lib.eachDefaultSystem` → `devShells.default`, `packages.flip-bo-engine`.
+- `leanPackages.buildLakePackage` for `packages.flip-bo-engine`.
 
 ---
 
@@ -302,8 +302,8 @@ Frontend:
 
 - **README.md** — env vars (`FLIP_BO_ENGINE`, `FLIP_BO_ENGINE_ADDR`), daemon model, `pnpm test`, `pnpm dev:all`, server-only engine, future player WebSockets.
 - **`.gitignore`** — `node_modules`, `.next`, `lean/.lake`, Vitest cache.
-- **Git hooks** — `pnpm install:pre-commit` sets `core.hooksPath` to `scripts/` so Git runs `scripts/pre-commit` directly. The hook runs **`pnpm lint:check`** (`prettier --check`, `shfmt`, `shellcheck`), **`nix flake check`**, and **`pnpm test`**.
-- **Formatting / lint** — `pnpm lint` (or `pnpm fmt`) writes Prettier + shfmt fixes; `pnpm lint:check` fails if anything would change.
+- **Git hooks** — `pnpm install:pre-commit` sets `core.hooksPath` to `scripts/` so Git runs `scripts/pre-commit` directly. The hook runs **`pnpm lint:check`** (`prettier --check`, `shfmt`, `shellcheck`, `nixfmt --check`, `statix check`, `deadnix --fail`) and **`pnpm test`**.
+- **Formatting / lint** — `pnpm lint` (or `pnpm fmt`) writes Prettier, shfmt, and `nixfmt` fixes; `pnpm lint:check` fails if anything would change or if `statix` / `deadnix` report findings.
 
 ---
 
