@@ -120,7 +120,7 @@ sequenceDiagram
   - `"dev": "pnpm build:lean && pnpm --filter web dev"`. The supervisor owns the engine process.
   - Remove `dev:all` and the then-unused `concurrently` dependency.
   - Keep `engine` for running the daemon by hand together with `FLIP_BO_ENGINE_ADDR`.
-- Extend [scripts/engine-smoke.mjs](scripts/engine-smoke.mjs) and the smoke fixtures with an `ApplyMove` case. Extend the `checks.lean-ts` assertions in `flake.nix` to require `ApplyMoveRequest`.
+- Extend [scripts/engine-smoke.mjs](scripts/engine-smoke.mjs) and the smoke fixtures with an `ApplyMove` case.
 - In README, document the process model: Next spawns and supervises the engine, `FLIP_BO_ENGINE_ADDR` switches to an external engine, `FLIP_BO_ENGINE` sets the binary path, and `pnpm dev`.
 - Update the checklist and the game-RPC section in [.cursor/plans/scaffolding.plan.md](.cursor/plans/scaffolding.plan.md). `legal_turns` becomes `legal_moves` plus `ApplyMove`.
 

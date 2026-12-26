@@ -1,3 +1,10 @@
+---
+name: ''
+overview: ''
+todos: []
+isProject: false
+---
+
 # flip-bo scaffolding plan
 
 Lean daemon + Protobuf-over-TCP + Next.js monorepo with Nix flake.
@@ -338,7 +345,6 @@ Frontend:
 - [ ] Frontend: game store, view model, Server Actions, hotseat pass screen
 - [ ] Frontend: keyboard cursor controls + reduced-motion
 - [ ] README
-- [x] Extend `checks.lean-ts` to assert `GameState` / `GameStateReply` in protos
 
 ---
 
@@ -351,7 +357,6 @@ nix develop -c lake -d lean build
 nix develop -c lake -d lean exe flip-bo-tests
 nix develop -c node scripts/engine-smoke.mjs  # Ping, GameRules, bad_request on one connection
 nix develop -c lake -d lean exe flip-bo-engine serve
-# stderr prints ENGINE_PORT=<n> — connect with TCP client or wait for engine-node
 nix flake check
 nix develop -c pnpm test   # lean build + tests + engine smoke
 ```
