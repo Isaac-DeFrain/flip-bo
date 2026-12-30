@@ -145,12 +145,32 @@ def winner? {rules ρ} [Rng ρ] (st : Game.State ρ rules) : Option (Player rule
 
 end State
 
-/-- Table pile (`playedCards` stack): empty piles accept only `1`; otherwise same-sign `+1` or opposite-sign same value. -/
+/-- First card of a run: `+1` (builds up) or `-max` (builds down). -/
+def opensRun {rules} (card : Card rules) : Bool :=
+  match card.sign with
+  | .Pos => card.natNumber == 1
+  | .Neg => card.natNumber == rules.maxCardNumber
+
+/-- Last card of a run: `+max` or `-1`. -/
+def endsRun {rules} (card : Card rules) : Bool :=
+  match card.sign with
+  | .Pos => card.natNumber == rules.maxCardNumber
+  | .Neg => card.natNumber == 1
+
+/-- Next card in `top`'s run: `+n` → `+(n+1)`, `-n` → `-(n-1)`. -/
+def continuesRun {rules} (top card : Card rules) : Bool :=
+  card.sign == top.sign &&
+    match top.sign with
+    | .Pos => card.natNumber == top.natNumber + 1
+    | .Neg => card.natNumber + 1 == top.natNumber
+
+/-- Table pile (`playedCards` stack): empty piles accept a run opener; otherwise continue the top's run
+    or change sign at the same value. -/
 def validPlayOnPile {rules} (pile : List (Card rules)) (card : Card rules) : Bool :=
   match pileTop pile with
-  | none => card.natNumber == 1
+  | none => opensRun card
   | some top =>
-    (card.sign == top.sign && card.natNumber == top.natNumber + 1) ||
+    continuesRun top card ||
       (card.sign == top.sign.opposite && card.natNumber == top.natNumber)
 
 /-! Spend a card from the current seat's hand, deck top, or a scratch pile top onto `playedCards`. -/
@@ -276,7 +296,7 @@ def afterTablePlay {rules} (stacks : Vector (List (Card rules)) rules.maxPiles)
     (globalDiscard : List (Card rules)) (pile : PileNumber rules) (card : Card rules) :
     Vector (List (Card rules)) rules.maxPiles × List (Card rules) :=
   let stacks' := pushTableCard stacks pile card
-  if card.natNumber == rules.maxCardNumber then
+  if endsRun card then
     (stacks'.set pile [], globalDiscard ++ stacks'.get pile)
   else
     (stacks', globalDiscard)
@@ -334,7 +354,7 @@ def dealOpeningM {rules} : StateM (List (Card rules))
 def newGame {ρ} [Rng ρ] (rules : Rules) (seed : Nat) : Game.State ρ rules :=
   let rng := Rng.ofSeed seed
   let (shuffled, rng') := (shuffleCardsM (fullDeck rules)).run rng
-  let ((playerHand, playerDeck), drawPile) := (dealOpeningM (rules := rules)).run shuffled
+  let ((playerHand, playerDeck), drawPile) := dealOpeningM.run shuffled
   { playedCards := emptyPiles rules
     drawPile
     playerHand
@@ -376,7 +396,7 @@ def topUpHand {rules ρ} [Rng ρ] (st : Game.State ρ rules) (player : Player ru
   (topUpHandM player).run st |>.snd
 
 def beginTurn {rules ρ} [Rng ρ] (st : Game.State ρ rules) : Game.State ρ rules :=
-  (beginTurnM (rules := rules) (ρ := ρ)).run st |>.snd
+  beginTurnM.run st |>.snd
 
 def legalPlayCard {rules ρ} [Rng ρ] (st : Game.State ρ rules) (pile : PileNumber rules) (card : Card rules) :
     Bool :=
@@ -432,18 +452,20 @@ def applyPlayCardM {rules ρ} [Rng ρ] (pile : PileNumber rules) (card : Card ru
   set afterPlay
   if hand'.isEmpty then do
     let st' ← get
-    let ⟨_, st''⟩ := (beginTurnM (rules := rules) (ρ := ρ)).run st'
+    let ⟨_, st''⟩ := beginTurnM.run st'
     set st''
 
 def applyDiscardM {rules ρ} [Rng ρ] (scratchPile : PileNumber rules) (card : Card rules) : GameM ρ rules Unit := do
   let st ← get
   unless st.legalMove (.discard scratchPile card) do
     throw (MoveError.illegalMove (.discard scratchPile card))
+
   let cur := st.currentPlayer
   let (hand', scratchSpent) ←
     match takeDiscardCard (st.playerHand cur) (st.playerScratchPiles cur) card with
     | some pair => pure pair
     | none => throw (MoveError.cardUnavailable card)
+
   let scratch' := pushScratchCard scratchSpent scratchPile card
   let next := nextPlayer st.currentPlayer rules.numPlayers_pos
   let afterDiscard : State ρ rules := {
@@ -457,8 +479,9 @@ def applyDiscardM {rules ρ} [Rng ρ] (scratchPile : PileNumber rules) (card : C
     rng := st.rng
   }
   set afterDiscard
+
   let st' ← get
-  let ⟨_, st''⟩ := (beginTurnM (rules := rules) (ρ := ρ)).run st'
+  let ⟨_, st''⟩ := beginTurnM.run st'
   set st''
 
 def applyMoveM {rules ρ} [Rng ρ] (m : Move rules) : GameM ρ rules Unit :=
@@ -472,8 +495,6 @@ def runGame {rules ρ} [Rng ρ] (st : Game.State ρ rules) (act : GameM ρ rules
   | .ok (_, st') => .ok st'
   | .error e => .error e
 
-/-- Remove `card` from hand, deck top, or scratch top (deck first when ambiguous) and push onto
-    `playedCards` pile `pile`, including max-value cap discard. -/
 def applyPlayCard {rules ρ} [Rng ρ] (st : Game.State ρ rules) (pile : PileNumber rules) (card : Card rules) :
     Option (Game.State ρ rules) :=
   (runGame st (applyPlayCardM pile card)).toOption

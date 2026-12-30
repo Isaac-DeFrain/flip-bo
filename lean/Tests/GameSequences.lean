@@ -77,6 +77,12 @@ example : validPlayOnPile [] (card₁ .Pos) = true := rfl
 example : validPlayOnPile [] (card₂ .Pos) = false := rfl
 example : validPlayOnPile [card₁ .Pos] (card₂ .Pos) = true := rfl
 example : validPlayOnPile [card₁ .Pos] (card₂ .Neg) = false := rfl
+example : validPlayOnPile [card₁ .Pos] (card₁ .Neg) = true := rfl
+example : validPlayOnPile [] (card₂ .Neg) = true := rfl
+example : validPlayOnPile [] (card₁ .Neg) = false := rfl
+example : validPlayOnPile [card₂ .Neg] (card₁ .Neg) = true := rfl
+example : validPlayOnPile [card₂ .Neg] (card₂ .Pos) = true := rfl
+example : validPlayOnPile [card₂ .Neg] (card₁ .Pos) = false := rfl
 
 def st₀ : State :=
   mkState [card₁ .Pos, card₁ .Neg] fillerDeck fillerDeck (Lcg.ofSeed 7)
@@ -137,15 +143,32 @@ def afterCapPlayPos :=
   Game.afterTablePlay pilesAtCap [] pile₀ (card₂ .Pos)
 
 def pilesAtCapNeg : Vector (List Card) testRules.maxPiles :=
-  Game.emptyPiles testRules |>.set pile₀ [card₁ .Neg]
+  Game.emptyPiles testRules |>.set pile₀ [card₂ .Neg]
 
 def afterCapPlayNeg :=
-  Game.afterTablePlay pilesAtCapNeg [] pile₀ (card₂ .Neg)
+  Game.afterTablePlay pilesAtCapNeg [] pile₀ (card₁ .Neg)
+
+def afterOpenNegMax :=
+  Game.afterTablePlay (Game.emptyPiles testRules) [] pile₀ (card₂ .Neg)
 
 #guard Game.tablePile (rules := testRules) afterCapPlayPos.1 pile₀ == []
 #guard afterCapPlayPos.2 == [card₂ .Pos, card₁ .Pos]
 #guard Game.tablePile (rules := testRules) afterCapPlayNeg.1 pile₀ == []
-#guard afterCapPlayNeg.2 == [card₂ .Neg, card₁ .Neg]
+#guard afterCapPlayNeg.2 == [card₁ .Neg, card₂ .Neg]
+#guard Game.tablePile (rules := testRules) afterOpenNegMax.1 pile₀ == [card₂ .Neg]
+#guard afterOpenNegMax.2 == []
+
+def stNegRun : State :=
+  mkState [card₂ .Neg, card₁ .Neg, card₁ .Pos] fillerDeck fillerDeck (Lcg.ofSeed 5)
+
+def negRunTurn : Turn :=
+  [.playCard pile₀ (card₂ .Neg), .playCard pile₀ (card₁ .Neg), .discard pile₀ (card₁ .Pos)]
+
+#guard match runTurn stNegRun negRunTurn with
+  | some st =>
+    tablePile st pile₀ == [] &&
+      st.discardPile == [card₁ .Neg, card₂ .Neg]
+  | none => false
 
 #guard match runTurn stMax capTurn with
   | some st =>
@@ -215,6 +238,8 @@ def runIO : IO Unit := do
     ("invalid open on empty pile", !isLegalTurn st₀ invalidOpen),
     ("card not in hand", !isLegalTurn st₀ invalidCard),
     ("max card then discard", isLegalTurn stMax maxThenDiscard),
+    ("negative run opens at max and clears at one", isLegalTurn stNegRun negRunTurn),
+    ("negative one cannot open pile", !legalMove stNegRun (.playCard pile₀ (card₁ .Neg))),
     ("legalMove rejects bad open", !legalMove st₀ (.playCard pile₀ (card₂ .Pos))),
     ("player deck top playable", legalMove stDeckTopOnly (.playCard pile₀ (card₁ .Pos))),
     ("hidden player deck card rejected", !legalMove stDeckTopOnly (.playCard pile₀ (card₁ .Neg))),
