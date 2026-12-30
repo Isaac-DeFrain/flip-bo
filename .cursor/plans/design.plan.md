@@ -305,9 +305,67 @@ Frontend:
 
 ---
 
+## CI
+
+Remote CI should match what contributors already run locally: the [**pre-commit hook**](/scripts/pre-commit). On a slower path, **`nix build`** to prove the flake packages still compile.
+
+### Scope
+
+| Stage                 | Command           | Purpose                                                       |
+| --------------------- | ----------------- | ------------------------------------------------------------- |
+| Lint                  | `pnpm lint:check` | Prettier, shfmt, shellcheck, nixfmt, statix, deadnix          |
+| Test                  | `pnpm test`       | Lean build + `flip-bo-tests`, engine smoke, buf lint + Vitest |
+| Build (optional gate) | `nix build`       | `flip-bo-engine`, `flip-bo-web`, default `flip-bo` bundle     |
+
+Run **lint** and **test** on every push and pull request. Run **`nix build`** on `main` and on PRs when flake or lockfiles change, or always if runtime is acceptable (Lean + Next production build is the slow step).
+
+### Workflow sketch
+
+1. **Checkout** with Git enabled (pre-commit/lint scripts walk the worktree).
+2. **Nix** with flakes enabled (`nix develop` or a pinned `install-nix-action` + cache).
+3. **Cache** (recommended): Cachix or GitHub cache for `/nix/store` and pnpm store inside the dev shell to keep PR feedback under a few minutes after warm cache.
+4. **Steps:** `lint:check` then `test`; add `nix build` per table above.
+5. **README:** replace `<!-- TODO: add ci badges -->` with workflow status (and optional `nix build` badge).
+
+Prefer **GitHub Actions** (`.github/workflows/ci.yml`) unless the canonical remote is Origin-only—in that case mirror the same steps in Origin CI and keep one documented command list in this plan.
+
+### Flake `checks` (optional)
+
+Root `package.json` exposes `pnpm check` → `nix flake check --all-systems`, but [flake.nix](flake.nix) does not define `checks` yet. Optional follow-up:
+
+- `checks.<system>.flip-bo-ci` = `pkgs.runCommand` that runs `lint:check` + `test` inside `devShell` inputs.
+- `checks.<system>.flip-bo-package` = depends on `packages.flip-bo` (cheap assertion that `nix build` stays green under `flake check`).
+
+That lets CI run `nix flake check` on Linux (and macOS if runners exist) instead of ad hoc shell steps.
+
+---
+
 ## Documentation and hygiene
 
 - **README.md** — env vars (`FLIP_BO_ENGINE`, `FLIP_BO_ENGINE_ADDR`), daemon model, `pnpm test`, `pnpm dev:all`, server-only engine, future player WebSockets.
+
+### README demo GIF (replace static board shot)
+
+[README.md](README.md) currently shows a still frame (`/public/flip-bo-demo-board.png`). Replace it with a short **gameplay GIF** so newcomers see moves, not only layout.
+
+| Item   | Plan                                                                                                      |
+| ------ | --------------------------------------------------------------------------------------------------------- |
+| Asset  | `public/flip-bo-demo-play.gif` (or `.webp` if size wins; prefer GIF for GitHub README rendering)          |
+| README | `![flip-bo gameplay](/public/flip-bo-demo-play.gif)` (descriptive alt text)                               |
+| Retire | Remove `flip-bo-demo-board.png` from README after GIF lands; delete the PNG if nothing else references it |
+
+**Content to record** (15–30 s, loop-friendly):
+
+1. Real game via `nix develop -c pnpm dev` (engine + web), default rules.
+2. Show at least one **table play** (positive or negative run), one **scratch discard** ending a turn, and optionally the **pass** overlay between players.
+3. Fixed viewport (e.g. 800×600 or the app’s default stage scale); 1× pixel scaling so card numerals stay readable per **Testing** visual check.
+
+**Capture / encode** (manual v1; automate later if needed):
+
+- Screen record (OBS, Peek, or browser devtools) → trim → encode with `ffmpeg` or [gifski](https://github.com/ImageOptim/gifski) to cap dimensions and colors (16-bit palette already helps).
+- Target **&lt; ~5–8 MB** in git; re-encode or shorten loop if larger.
+- No secrets or personal data in the recording.
+
 - **`.gitignore`** — `node_modules`, `.next`, `lean/.lake`, Vitest cache.
 - **Git hooks** — `pnpm install:pre-commit` sets `core.hooksPath` to `scripts/` so Git runs `scripts/pre-commit` directly. The hook runs **`pnpm lint:check`** (`prettier --check`, `shfmt`, `shellcheck`, `nixfmt --check`, `statix check`, `deadnix --fail`) and **`pnpm test`**.
 - **Formatting / lint** — `pnpm lint` (or `pnpm fmt`) writes Prettier, shfmt, and `nixfmt` fixes; `pnpm lint:check` fails if anything would change or if `statix` / `deadnix` report findings.
@@ -345,6 +403,10 @@ Frontend:
 - [ ] Frontend: game store, view model, Server Actions, hotseat pass screen
 - [ ] Frontend: keyboard cursor controls + reduced-motion
 - [ ] README
+- [ ] README demo: replace [flip-bo-demo-board.png](public/flip-bo-demo-board.png) with gameplay GIF ([README demo GIF](#readme-demo-gif-replace-static-board-shot))
+- [ ] CI workflow (lint + test on PR; `nix build` per [CI](#ci) table)
+- [ ] README CI badges (after workflow exists)
+- [ ] (Optional) flake `checks` wired to `pnpm check`
 
 ---
 
@@ -357,8 +419,10 @@ nix develop -c lake -d lean build
 nix develop -c lake -d lean exe flip-bo-tests
 nix develop -c node scripts/engine-smoke.mjs  # Ping, GameRules, bad_request on one connection
 nix develop -c lake -d lean exe flip-bo-engine serve
-nix flake check
+nix develop -c pnpm lint:check
 nix develop -c pnpm test   # lean build + tests + engine smoke
+nix build                  # same as CI optional build gate
+nix flake check            # meaningful after flake `checks` land
 ```
 
 **After** `packages/engine-node` and `apps/web` land (Vitest can augment or replace the smoke script):
