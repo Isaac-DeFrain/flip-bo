@@ -10,6 +10,17 @@
 
 ![demo layout](/public/flip-bo-demo-board.png)
 
+## Quick start
+
+This repo uses [nix flakes](https://wiki.nixos.org/wiki/Flakes) and [direnv](https://github.com/direnv/direnv).
+
+Install [nix](https://github.com/DeterminateSystems/nix-installer), enable flakes, and `direnv allow`.
+
+```shell
+# install determinate nix
+curl -fsSL https://install.determinate.systems/nix | sh -s -- install
+```
+
 ## Development
 
 - `nix build` — full stack (Lean + `next build`); `./result/bin/flip-bo-web` (sets `FLIP_BO_ENGINE`), `./result/bin/flip-bo-engine`. Targets: `packages.flip-bo`, `packages.flip-bo-web`, `packages.flip-bo-engine`.
