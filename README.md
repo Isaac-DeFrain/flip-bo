@@ -21,6 +21,10 @@ Install [nix](https://github.com/DeterminateSystems/nix-installer), enable flake
 curl -fsSL https://install.determinate.systems/nix | sh -s -- install
 ```
 
+## Game play
+
+See [rules](/docs/rules.md).
+
 ## Development
 
 - `nix build` — full stack (Lean + `next build`); `./result/bin/flip-bo-web` (sets `FLIP_BO_ENGINE`), `./result/bin/flip-bo-engine`. Targets: `packages.flip-bo`, `packages.flip-bo-web`, `packages.flip-bo-engine`.
