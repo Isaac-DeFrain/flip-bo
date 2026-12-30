@@ -4,6 +4,11 @@ set -euo pipefail
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
 
+if [[ -z "$(git diff --cached --name-only)" ]]; then
+  echo "pre-commit: no staged changes" >&2
+  exit 1
+fi
+
 run() {
   if command -v nix >/dev/null 2>&1 && [[ -f flake.nix ]]; then
     nix develop -c "$@"
