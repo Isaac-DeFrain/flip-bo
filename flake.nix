@@ -111,7 +111,6 @@
 
             makeWrapper ${nodejs}/bin/node $out/bin/flip-bo-web \
               --set FLIP_BO_ENGINE "${flipBoEngine}/bin/flip-bo-engine" \
-              --set PORT "\''${PORT:-3000}" \
               --add-flags "$monorepo/apps/web/node_modules/next/dist/bin/next" \
               --add-flags "start" \
               --argv0 "next" \

@@ -285,7 +285,7 @@ public/sprites/             card back, frame, felt (pixel PNGs)
 1. **Lean `flip-bo-tests`:** `lake -d lean exe flip-bo-tests` — `#guard` assertions on turn sequences under tiny `testRules`.
 2. **Node `scripts/engine-smoke.mjs`:** spawn engine, framed `Ping` / `GameRules` / bad request on one TCP connection (raw bytes, no TS codegen yet).
 3. **Root `pnpm test`:** `build:lean` → `flip-bo-tests` → `engine-smoke.mjs`.
-4. **`nix build`:** hermetic Lean engine package (`packages.flip-bo-engine`). Full lake + `pnpm test` locally via **Verification** below.
+4. **`nix build`:** full stack (`packages.flip-bo`: `flip-bo-engine` + `flip-bo-web`). Full lake + `pnpm test` locally via **Verification** below.
 
 Future: Vitest `globalSetup` with `startEngine()` when `engine-node` lands.
 
@@ -300,8 +300,8 @@ Frontend:
 ## Nix flake
 
 - Inputs: `nixpkgs` (25.11), `flake-utils`.
-- `flake-utils.lib.eachDefaultSystem` → `devShells.default`, `packages.flip-bo-engine`.
-- `leanPackages.buildLakePackage` for `packages.flip-bo-engine`.
+- `flake-utils.lib.eachDefaultSystem` → `devShells.default`, `packages.flip-bo` (default), `packages.flip-bo-engine`, `packages.flip-bo-web`.
+- `leanPackages.buildLakePackage` for the engine; `fetchPnpmDeps` + `pnpm --filter web build` for the web app.
 
 ---
 
